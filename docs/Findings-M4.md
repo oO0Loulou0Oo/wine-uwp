@@ -15643,3 +15643,23 @@ page). Calculator AE 0, `kb` 0/0/0, Feedback Hub 899 and Solitaire's menu are as
 setup with and without the change, so it says nothing here. Still untested: Forza Horizon 3 (a game that asks the swap chain for
 full screen from its render thread is now refused, where DXVK used to do it if the view thread was handling messages), and Gears
 itself with the review's changes.
+
+## 2026-12-24: XAML's WebView shows pages with the WebView2 runtime
+
+Candy Crush Saga puts its terms of use, age gate and other dialogs in `Windows.UI.Xaml.Controls.WebView`, which is EdgeHTML in
+Windows and showed nothing here. `dlls/xamlwebview` now serves that class. It is a Grid extended through XAML's composition
+(`IGridFactory::CreateInstance` with the control as the outer object), so the app can put it anywhere in its tree, with `IWebView`
+and `IWebView2` on top. The page itself is WebView2's, through `webview2host`: a popup kept over the element by a timer.
+
+- The game serves its own files: `BuildLocalStreamUri` + `NavigateToLocalStreamUri` with an `IUriToStreamResolver`. The browser
+  gets `https://ms-local-stream.example/...` and each request is answered from the resolver's stream.
+- The page talks to the game with `window.external.notify`, which is added to each page and raises `ScriptNotify`; the game
+  answers with `InvokeScriptAsync("eval", ...)`.
+- A method left as `E_NOTIMPL` made the game throw `winrt::hresult_not_implemented` over and over with its loading screen up.
+- `wine-uwp webview2 ISO` extracts the runtime (about 800 MB) to `webview2/rt`; the next launch installs it. The setup's stamp
+  now covers it, as a runtime added later was not installed. Without a runtime the class is Windows' own again.
+
+Checked in Candy Crush Saga 1.3422.4.0: the terms of use show in French with their pictures, and a click on the privacy link
+reaches the game as its `OPEN_LINK` message. The terms were not accepted, so nothing after them was tried. Not there:
+transparent backgrounds (the game's page stands on grey), `LoadCompleted`, `NavigationFailed`, the synchronous `InvokeScript`,
+captures, and `IWebView3` and later.

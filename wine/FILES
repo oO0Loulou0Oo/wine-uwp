@@ -556,6 +556,9 @@ dlls/wined3d/decoder.c
 dlls/wined3d/Makefile.in
 dlls/wined3d/shared_vk.c
 dlls/wined3d/wined3d.spec
+dlls/xamlwebview/Makefile.in
+dlls/xamlwebview/main.c
+dlls/xamlwebview/xamlwebview.spec
 include/wine/wined3d.h
 libs/vkd3d/libs/vkd3d/device.c
 libs/vkd3d/libs/vkd3d/resource.c

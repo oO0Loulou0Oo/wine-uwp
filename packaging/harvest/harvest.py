@@ -78,10 +78,16 @@ def main():
     ap.add_argument("--manifest", default=os.path.join(HERE, "manifest.txt"))
     ap.add_argument("--keep-wim", action="store_true")
     ap.add_argument("--wim", help="an already extracted install.wim/esd (skips unpacking the ISO)")
+    ap.add_argument("--webview2", action="store_true",
+                    help="extract only the WebView2 runtime (about 800 MB), which shows the web pages inside apps")
     args = ap.parse_args()
 
     sz = seven_zip()
-    wanted = [l.strip() for l in open(args.manifest) if l.strip() and not l.startswith("#")]
+    if args.webview2:
+        wanted = ["Program Files (x86)/Microsoft/EdgeWebView/"]
+    else:
+        wanted = [l.strip() for l in open(args.manifest) if l.strip() and not l.startswith("#")]
+    os.makedirs(os.path.dirname(os.path.abspath(args.outdir)), exist_ok=True)
     tmp = tempfile.mkdtemp(prefix="wine-uwp-harvest-", dir=os.path.dirname(os.path.abspath(args.outdir)))
     try:
         wim = args.wim or extract_wim(sz, args.iso, tmp)
@@ -105,6 +111,8 @@ def main():
             src = by_lower.get(w.lower())
             (found if src else missing).append((w, src))
         say(f"{len(found)} files in the image for {len(wanted)} manifest lines")
+        if args.webview2 and not found:
+            raise SystemExit("this image has no WebView2 runtime")
 
         say("STAGE Extracting files")
         listfile = os.path.join(tmp, "list.txt")
@@ -128,8 +136,9 @@ def main():
             dst = os.path.join(args.outdir, w)
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             shutil.move(os.path.join(staging, src), dst)
-        with open(os.path.join(args.outdir, "harvest-missing.txt"), "w") as f:
-            f.writelines(w + "\n" for w, _ in missing)
+        if not args.webview2:
+            with open(os.path.join(args.outdir, "harvest-missing.txt"), "w") as f:
+                f.writelines(w + "\n" for w, _ in missing)
         say(f"STAGE Done: {len(found)} files, {len(missing)} not in this image (harvest-missing.txt)")
         if args.keep_wim and not args.wim:
             shutil.move(wim, os.path.join(args.outdir, os.path.basename(wim)))
