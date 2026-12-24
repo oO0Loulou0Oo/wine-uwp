@@ -15643,3 +15643,19 @@ page). Calculator AE 0, `kb` 0/0/0, Feedback Hub 899 and Solitaire's menu are as
 setup with and without the change, so it says nothing here. Still untested: Forza Horizon 3 (a game that asks the swap chain for
 full screen from its render thread is now refused, where DXVK used to do it if the view thread was handling messages), and Gears
 itself with the review's changes.
+
+## 2026-12-24: full-screen games that change the display mode are scaled
+
+Secrets of the Vatican (Store id 9P5S6XSPDRGS, a Win32 Direct3D 8 game in a desktop-bridge package) asks for 1024x768 full
+screen. Its window covered the 1920x1200 screen, with the picture at its own size in the top-left corner and black around it.
+Xwayland can't change the display mode for it. Wine already has the answer, `EmulateModeset` under
+`HKCU\Software\Wine\X11 Driver`: the mode change is emulated and the picture is scaled with its proportions kept. wined3d's
+Vulkan and OpenGL renderers both do it.
+
+- The value has to be in the general key. Set under `AppDefaults\Vatican.exe\X11 Driver` alone it had no effect (not looked into).
+- `wineuwp-setup` sets it to `Y` when it is not there, and keeps a value the user has set (both checked).
+
+Checked at 1920x1200 on KDE Wayland, RTX 4060 Laptop: the menu fills the height of the screen, clicks land on the buttons, a
+profile can be made and the game plays up to its first puzzle. With the value set, Forza Motorsport 6: Apex and Gears of War 4
+still go to full screen and back (Alt+Enter), Mahjong still goes to full screen, and Solitaire looks the same as without it.
+The game's log repeats `d3d8_device_upload_sysmem_vertex_buffers Failed to update buffer`; nothing wrong was seen on screen.

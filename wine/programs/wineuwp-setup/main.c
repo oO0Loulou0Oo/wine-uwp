@@ -2154,6 +2154,12 @@ int __cdecl wmain( int argc, WCHAR **argv )
     }
     free( q );
 
+    /* A game that changes the display mode gets a scaled picture. Xwayland can't change the mode, and without this the
+     * picture stays at its own size in the corner of the screen. A value the user has set is kept. */
+    if (!(p = get_sz( HKEY_CURRENT_USER, L"Software\\Wine\\X11 Driver", L"EmulateModeset" )))
+        set_sz( HKEY_CURRENT_USER, L"Software\\Wine\\X11 Driver", L"EmulateModeset", L"Y" );
+    free( p );
+
     /* the per-user language profile (bcp47mrm throws without it), and MRT's single module */
     p = strfw( L"%s\\globalization.reg", data );
     reg_import( p );
