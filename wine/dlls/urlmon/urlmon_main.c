@@ -856,3 +856,37 @@ HRESULT WINAPI UnregisterWebPlatformPermanentSecurityManager( void )
     FIXME( "stub\n" );
     return S_OK;
 }
+
+/* What Windows.UI.Xaml calls for its WebView, which runs on the old Edge engine that is not here: ms-appx-web: URLs and
+ * the security manager for them. The WebView then fails to be created, and the app goes on without it. */
+
+/***********************************************************************
+ *      CreateAppxProtocolClassFactory (URLMON.505)
+ */
+HRESULT WINAPI CreateAppxProtocolClassFactory( const void *packages, UINT count, IUnknown *resources, DWORD flags,
+                                               IClassFactory **factory )
+{
+    FIXME( "(%p, %u, %p, %#lx, %p): stub\n", packages, count, resources, flags, factory );
+    *factory = NULL;
+    return E_NOTIMPL;
+}
+
+/***********************************************************************
+ *      CreateAppxUrlHelper (URLMON.507)
+ */
+HRESULT WINAPI CreateAppxUrlHelper( const void *packages, UINT count, IUnknown *resources, IUnknown **helper )
+{
+    FIXME( "(%p, %u, %p, %p): stub\n", packages, count, resources, helper );
+    *helper = NULL;
+    return E_NOTIMPL;
+}
+
+/***********************************************************************
+ *      CreateAppxSecurityManager (URLMON.517)
+ */
+HRESULT WINAPI CreateAppxSecurityManager( const void *params, IUnknown **manager )
+{
+    FIXME( "(%p, %p): stub\n", params, manager );
+    *manager = NULL;
+    return E_NOTIMPL;
+}

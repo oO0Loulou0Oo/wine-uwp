@@ -15643,3 +15643,12 @@ page). Calculator AE 0, `kb` 0/0/0, Feedback Hub 899 and Solitaire's menu are as
 setup with and without the change, so it says nothing here. Still untested: Forza Horizon 3 (a game that asks the swap chain for
 full screen from its render thread is now refused, where DXVK used to do it if the view thread was handling messages), and Gears
 itself with the review's changes.
+
+## 2026-12-24 - Candy Crush Saga: stuck on its loading screen (WebView, urlmon stubs)
+
+`king.com.CandyCrushSaga_1.3422.4.0_x64` froze on "Loading" some 6 s after its start, the process alive and idle. The log
+had `unimplemented function urlmon.dll.CreateAppxProtocolClassFactory`: the game makes a XAML WebView, and
+`CoreWebViewHost::CreateComponent` in Windows.UI.Xaml registers the `ms-appx-web:` protocol through urlmon ordinals 505
+and 507, then asks 517 for a security manager. All three were `stub` entries, which ended the view's thread. They are now
+functions that return E_NOTIMPL (parameters read from the call sites): the WebView is not created, and the game goes on
+to its board. Pages shown in such a WebView still do not work; that takes the old Edge engine.
