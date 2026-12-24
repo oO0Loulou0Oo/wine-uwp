@@ -31,7 +31,7 @@ closed-source Store apps install and run, with no source and no symbols for any 
 | Forza Motorsport 6: Apex | Races start and drive, in full screen too. Not in upstream's releases yet ([pull request](https://github.com/designgears/wine-uwp/pull/16)); needs vkd3d-proton 3.0.1 |
 | Phantom Dust | Opens, signs in and reaches profile creation; matches not tried. Full screen is broken |
 | Phantom Dust with [Rebirth](https://github.com/SnowRyze/Phantom-Dust-Rebirth) | Same, and connects to its online service; full screen works |
-| Microsoft Mahjong | Opens; not played further |
+| Microsoft Mahjong | Playable: games start |
 
 <p align="center">
   <img src="docs/screenshots/solitaire-unpatched-menu-game.png" alt="Solitaire: menu and a game of Klondike" width="820">
