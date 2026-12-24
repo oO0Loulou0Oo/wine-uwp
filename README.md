@@ -27,6 +27,11 @@ closed-source Store apps install and run, with no source and no symbols for any 
 | Feedback Hub | Works, interactive |
 | Camera | Starts, then shows its own error page |
 | Halo Infinite (GDK, via the Xbox app) | Installs from the Xbox app; campaign and online multiplayer play, with EasyAntiCheat |
+| Gears of War 4 | Benchmark and campaign play, in full screen (Alt+Enter) |
+| Forza Motorsport 6: Apex | Races start and drive, in full screen too. Needs the [`forza-apex`](https://github.com/oO0Loulou0Oo/wine-uwp/tree/forza-apex) branch ([pull request](https://github.com/designgears/wine-uwp/pull/16)) and vkd3d-proton 3.0.1 |
+| Phantom Dust | Opens, signs in and reaches profile creation; matches not tried. Full screen is broken |
+| Phantom Dust with [Rebirth](https://github.com/SnowRyze/Phantom-Dust-Rebirth) | Same, and connects to its online service; full screen works |
+| Microsoft Mahjong | Opens; not played further |
 
 <p align="center">
   <img src="docs/screenshots/solitaire-unpatched-menu-game.png" alt="Solitaire: menu and a game of Klondike" width="820">
