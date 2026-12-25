@@ -15733,3 +15733,28 @@ Both were fixed on the installed files until now; they are in the source here.
   follows `continuationToken` now.
 - `wine-uwp webview2 --online` takes the WebView2 runtime out of Microsoft's ISO without downloading it: 281 MB read instead
   of 7 GB, and the same files as from the ISO.
+
+`install-d3d-runtime.sh --download` takes the pinned vkd3d-proton 3.0.1 before Proton Experimental's now, so Forza Motorsport 6:
+Apex gets the version it starts with on a machine with Steam too. Gears of War 4 was run with it as well: title, sign-in and the
+news page before its menu.
+
+## Unity games from the Store, December 25, 2026
+
+Three Unity games were tried; each stopped at its first window call with a C++/CX exception. In the order they were met:
+
+- `DisplayInformation.put_AutoRotationPreferences` was E_NOTIMPL. Unity's start-up code throws on it. The value is kept now.
+- `shcore` ordinal 188, `SHCreateWorkerWindowW`, was a stub. It goes to shlwapi's ordinal 278.
+- The store's empty maps (`AddOnLicenses`, `Products`) had wrong interface ids: `piid.py --signature` gives others, and a game
+  asked for the `IIterable` id computed the same way. They have the right ids and can be iterated.
+- `StoreAppLicense.ExpirationDate` was the largest INT64, which .NET's `DateTimeOffset` refuses. It is 9999-12-31.
+- The game then presented over 1000 good frames that never showed: the compositor read back Direct3D 11 swap chains only in
+  B8G8R8A8_UNORM, and Unity's are R8G8B8A8_UNORM. Both paths use `copy_swapchain_rows`, which says so for any other format.
+
+City Destruction (Unity 2019.2, "Application type 'XAML'") shows its first screen, a subscription offer; not tried further.
+
+**Not solved: Unity's "Application type 'D3D'"** (Four in a Row Connect+, Unity 2021.1; PACNINJA MAN). The activation makes a second
+view, Unity accepts one `AppCallbacks`, and Activate fails with 0x80004005. With `WINE_UWP_DRIVE_VIEW=run` and
+`WINE_UWP_DRIVE_FIRST_VIEW=1` the activation succeeds, then Four in a Row calls a null function object on its main thread
+(UnityPlayer.dll+0xf064d7) and PACNINJA MAN shows no window. `WINE_UWP_NO_VIEW_PUMP=1` changes neither.
+
+Alien Shooter W opens a window that stays blue, with next to no CPU use; not looked into.

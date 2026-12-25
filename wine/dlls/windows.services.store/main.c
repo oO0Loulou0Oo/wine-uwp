@@ -59,13 +59,17 @@ DEFINE_GUID( IID_IStoreContextStatics, 0x9c06ee5f, 0x15c0, 0x4e72, 0x93, 0x30, 0
 DEFINE_GUID( IID_IStoreContext, 0xac98b6be, 0xf4fd, 0x4912, 0xba, 0xbd, 0x50, 0x35, 0xe5, 0xe8, 0xbc, 0xab );
 DEFINE_GUID( IID_IStoreAppLicense, 0xf389f9de, 0x73c0, 0x45ce, 0x9b, 0xab, 0xb2, 0xfe, 0x3e, 0x5e, 0xaf, 0xd3 );
 DEFINE_GUID( IID_IStoreAppLicense2, 0xb4666e91, 0x4443, 0x40b3, 0x99, 0x3f, 0x28, 0x90, 0x44, 0x35, 0xbd, 0xc6 );
-/* IAsyncOperation<StoreAppLicense>, IMapView<String, StoreLicense> (piid.py) */
+/* IAsyncOperation<StoreAppLicense>, then IMapView<String, StoreLicense>, and IIterable and IIterator of its pairs (piid.py) */
 DEFINE_GUID( IID_IAsyncOperation_StoreAppLicense, 0x3866370b, 0xafc6, 0x5d01, 0x84, 0xc2, 0x45, 0x74, 0x62, 0x8d, 0xe5, 0x39 );
-DEFINE_GUID( IID_IMapView_StoreLicense, 0x7dbaefd8, 0xc83a, 0x5ce3, 0xaf, 0x87, 0xac, 0xde, 0x89, 0x51, 0x97, 0xab );
+DEFINE_GUID( IID_IMapView_StoreLicense, 0x7d0d74f5, 0x4020, 0x54aa, 0x9f, 0x3d, 0x0f, 0x17, 0x12, 0x7a, 0xcd, 0xdf );
+DEFINE_GUID( IID_IIterable_StoreLicense, 0xca8ba445, 0x6f4d, 0x5da9, 0x95, 0xee, 0x42, 0xcf, 0x11, 0x8d, 0xef, 0x63 );
+DEFINE_GUID( IID_IIterator_StoreLicense, 0xa1509348, 0x6522, 0x5062, 0xae, 0x86, 0xcf, 0x59, 0x54, 0x75, 0x92, 0x6d );
 DEFINE_GUID( IID_IStoreProductQueryResult, 0xd805e6c5, 0xd456, 0x4ff6, 0x80, 0x49, 0x90, 0x76, 0xd5, 0x16, 0x5f, 0x73 );
-/* IAsyncOperation<StoreProductQueryResult>, IMapView<String, StoreProduct> (piid.py) */
+/* the same for StoreProductQueryResult and StoreProduct */
 DEFINE_GUID( IID_IAsyncOperation_StoreProductQueryResult, 0x9699e7bb, 0xea1f, 0x5e03, 0x94, 0x39, 0xc8, 0x0e, 0x69, 0x77, 0xb7, 0x11 );
-DEFINE_GUID( IID_IMapView_StoreProduct, 0xa84c3142, 0x171e, 0x551a, 0xb0, 0x10, 0xa3, 0x7b, 0xbf, 0x97, 0xb2, 0x17 );
+DEFINE_GUID( IID_IMapView_StoreProduct, 0xdbaac6e5, 0x61a4, 0x5c88, 0xb5, 0xd8, 0x3a, 0x3e, 0x16, 0x1c, 0x3e, 0x4a );
+DEFINE_GUID( IID_IIterable_StoreProduct, 0x78a33722, 0xabfb, 0x57c0, 0x85, 0x3f, 0x56, 0x16, 0xa3, 0xab, 0x8d, 0x57 );
+DEFINE_GUID( IID_IIterator_StoreProduct, 0x0edb142c, 0x9d04, 0x532b, 0x81, 0xe9, 0x4c, 0x84, 0xab, 0x09, 0xb3, 0x4b );
 DEFINE_GUID( IID_IAsyncInfo_, 0x00000036, 0x0000, 0x0000, 0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46 );
 
 static const WCHAR class_name[] = L"Windows.Services.Store.StoreContext";
@@ -200,7 +204,8 @@ static HRESULT WINAPI license_false( struct object *iface, boolean *value )
 static HRESULT WINAPI license_get_ExpirationDate( struct object *iface, INT64 *value )
 {
     if (!value) return E_POINTER;
-    *value = 0x7fffffffffffffff;   /* never: a full licence has no end date */
+    /* never: a full licence has no end date. 9999-12-31, as .NET's DateTimeOffset throws on anything past that year */
+    *value = 2650466880000000000;
     return S_OK;
 }
 static HRESULT WINAPI license_get_AddOnLicenses( struct object *iface, struct object **value )
@@ -216,6 +221,72 @@ static HRESULT WINAPI license_get_TrialTimeRemaining( struct object *iface, INT6
     return S_OK;
 }
 
+/* ---- IIterable and IIterator over the pairs of an empty map ---- */
+
+struct empty_pairs
+{
+    struct object iterable, iterator;
+    const GUID *iterable_iid, *iterator_iid;
+    struct object *map;
+};
+
+static const void *iterable_vtbl[7], *iterator_vtbl[10];
+
+static HRESULT WINAPI iterable_QueryInterface( struct object *iface, REFIID iid, void **out )
+{
+    struct empty_pairs *pairs = CONTAINING_RECORD( iface, struct empty_pairs, iterable );
+    HRESULT (WINAPI *map_QueryInterface)( struct object *, REFIID, void ** ) = pairs->map->vtbl[0];
+
+    return map_QueryInterface( pairs->map, iid, out );
+}
+static HRESULT WINAPI iterable_First( struct object *iface, struct object **value )
+{
+    struct empty_pairs *pairs = CONTAINING_RECORD( iface, struct empty_pairs, iterable );
+
+    if (!value) return E_POINTER;
+    *value = &pairs->iterator;
+    return S_OK;
+}
+
+static HRESULT WINAPI iterator_QueryInterface( struct object *iface, REFIID iid, void **out )
+{
+    struct empty_pairs *pairs = CONTAINING_RECORD( iface, struct empty_pairs, iterator );
+
+    if (IsEqualGUID( iid, &IID_IUnknown ) || IsEqualGUID( iid, &IID_IInspectable ) ||
+        IsEqualGUID( iid, &IID_IAgileObject ) || IsEqualGUID( iid, pairs->iterator_iid ))
+    {
+        *out = iface;
+        return S_OK;
+    }
+    FIXME( "%s not implemented, returning E_NOINTERFACE.\n", debugstr_guid( iid ) );
+    *out = NULL;
+    return E_NOINTERFACE;
+}
+static HRESULT WINAPI iterator_get_Current( struct object *iface, IInspectable **value )
+{
+    if (!value) return E_POINTER;
+    *value = NULL;
+    return E_BOUNDS;
+}
+/* HasCurrent and MoveNext */
+static HRESULT WINAPI iterator_no_more( struct object *iface, boolean *value )
+{
+    if (!value) return E_POINTER;
+    *value = FALSE;
+    return S_OK;
+}
+static HRESULT WINAPI iterator_GetMany( struct object *iface, UINT32 size, IInspectable **items, UINT32 *count )
+{
+    if (!count) return E_POINTER;
+    *count = 0;
+    return S_OK;
+}
+
+static struct empty_pairs addon_pairs =
+{
+    { iterable_vtbl }, { iterator_vtbl }, &IID_IIterable_StoreLicense, &IID_IIterator_StoreLicense, &addons
+};
+
 /* AddOnLicenses: an empty IMapView<String, StoreLicense> */
 static HRESULT WINAPI addons_QueryInterface( struct object *iface, REFIID iid, void **out )
 {
@@ -223,6 +294,11 @@ static HRESULT WINAPI addons_QueryInterface( struct object *iface, REFIID iid, v
         IsEqualGUID( iid, &IID_IAgileObject ) || IsEqualGUID( iid, &IID_IMapView_StoreLicense ))
     {
         *out = &addons;
+        return S_OK;
+    }
+    if (IsEqualGUID( iid, addon_pairs.iterable_iid ))
+    {
+        *out = &addon_pairs.iterable;
         return S_OK;
     }
     FIXME( "AddOnLicenses: %s not implemented, returning E_NOINTERFACE.\n", debugstr_guid( iid ) );
@@ -366,12 +442,22 @@ static HRESULT WINAPI query_result_get_ExtendedError( struct object *iface, HRES
     return S_OK;
 }
 
+static struct empty_pairs product_pairs =
+{
+    { iterable_vtbl }, { iterator_vtbl }, &IID_IIterable_StoreProduct, &IID_IIterator_StoreProduct, &products
+};
+
 static HRESULT WINAPI products_QueryInterface( struct object *iface, REFIID iid, void **out )
 {
     if (IsEqualGUID( iid, &IID_IUnknown ) || IsEqualGUID( iid, &IID_IInspectable ) ||
         IsEqualGUID( iid, &IID_IAgileObject ) || IsEqualGUID( iid, &IID_IMapView_StoreProduct ))
     {
         *out = &products;
+        return S_OK;
+    }
+    if (IsEqualGUID( iid, product_pairs.iterable_iid ))
+    {
+        *out = &product_pairs.iterable;
         return S_OK;
     }
     FIXME( "Products: %s not implemented, returning E_NOINTERFACE.\n", debugstr_guid( iid ) );
@@ -445,6 +531,16 @@ static void init_query_vtables(void)
     v[0] = query_result_QueryInterface; v[1] = object_AddRef; v[2] = object_Release; v[3] = object_GetIids;
     v[4] = query_result_GetRuntimeClassName; v[5] = object_GetTrustLevel;
     v[6] = query_result_get_Products; v[7] = query_result_get_ExtendedError;
+
+    v = iterable_vtbl;
+    v[0] = iterable_QueryInterface; v[1] = object_AddRef; v[2] = object_Release; v[3] = object_GetIids;
+    v[4] = object_GetRuntimeClassName; v[5] = object_GetTrustLevel;
+    v[6] = iterable_First;
+
+    v = iterator_vtbl;
+    v[0] = iterator_QueryInterface; v[1] = object_AddRef; v[2] = object_Release; v[3] = object_GetIids;
+    v[4] = object_GetRuntimeClassName; v[5] = object_GetTrustLevel;
+    v[6] = iterator_get_Current; v[7] = iterator_no_more; v[8] = iterator_no_more; v[9] = iterator_GetMany;
 
     v = products_vtbl;
     v[0] = products_QueryInterface; v[1] = object_AddRef; v[2] = object_Release; v[3] = object_GetIids;
