@@ -15733,3 +15733,7 @@ Both were fixed on the installed files until now; they are in the source here.
   follows `continuationToken` now.
 - `wine-uwp webview2 --online` takes the WebView2 runtime out of Microsoft's ISO without downloading it: 281 MB read instead
   of 7 GB, and the same files as from the ISO.
+
+`install-d3d-runtime.sh --download` takes the pinned vkd3d-proton 3.0.1 before Proton Experimental's now, so Forza Motorsport 6:
+Apex gets the version it starts with on a machine with Steam too. Gears of War 4 was run with it as well: title, sign-in and the
+news page before its menu.

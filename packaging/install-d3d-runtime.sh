@@ -9,6 +9,7 @@
 #
 # Sources, in order: WINE_UWP_DXVK and WINE_UWP_VKD3D_PROTON (directories holding x64/ or x86_64-windows/), an
 # installed Proton Experimental, earlier downloads in $UWP_BIN/ext, and with --download the pinned releases below.
+# vkd3d-proton is the pinned release before Proton's: with newer ones Forza Motorsport 6: Apex often hangs at start on NVIDIA.
 # No network operation happens without --download.
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -71,8 +72,12 @@ if ! dxvk=$(find_runtime dxvk "${WINE_UWP_DXVK:-}" dxvk "$dxvk_ext" dxgi.dll d3d
         "$DXVK_SHA256" "$dxvk_ext"
   dxvk=$(x64_dir "$dxvk_ext" dxgi.dll d3d11.dll)
 fi
-if ! vkd3d=$(find_runtime vkd3d-proton "${WINE_UWP_VKD3D_PROTON:-}" vkd3d-proton "$vkd3d_ext" d3d12.dll d3d12core.dll); then
-  [ "$download" = 1 ] || { echo "vkd3d-proton absent; rerun with --download or set WINE_UWP_VKD3D_PROTON." >&2; exit 1; }
+if vkd3d=$(x64_dir "${WINE_UWP_VKD3D_PROTON:-/nonexistent}" d3d12.dll d3d12core.dll) ||
+   vkd3d=$(x64_dir "$vkd3d_ext" d3d12.dll d3d12core.dll); then :
+elif [ "$download" = 0 ]; then
+  vkd3d=$(find_runtime vkd3d-proton "" vkd3d-proton "$vkd3d_ext" d3d12.dll d3d12core.dll) ||
+    { echo "vkd3d-proton absent; rerun with --download or set WINE_UWP_VKD3D_PROTON." >&2; exit 1; }
+else
   fetch "https://github.com/HansKristian-Work/vkd3d-proton/releases/download/v$VKD3D_VERSION/vkd3d-proton-$VKD3D_VERSION.tar.zst" \
         "$VKD3D_SHA256" "$vkd3d_ext"
   vkd3d=$(x64_dir "$vkd3d_ext" d3d12.dll d3d12core.dll)
