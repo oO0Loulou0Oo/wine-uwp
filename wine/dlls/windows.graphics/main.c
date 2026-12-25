@@ -128,18 +128,26 @@ static HRESULT WINAPI display_info_statics_GetForCurrentView( IDisplayInformatio
     return display_information_create( current );
 }
 
+/* Which way round the app wants the screen, for its process. The desktop is not turned for an app, so it is only kept. */
+static LONG auto_rotation_preferences = DisplayOrientations_None;
+
 static HRESULT WINAPI display_info_statics_get_AutoRotationPreferences( IDisplayInformationStatics *iface,
-        DisplayOrientations *value )
+                                                                        DisplayOrientations *value )
 {
-    FIXME( "iface %p, value %p stub!\n", iface, value );
-    return E_NOTIMPL;
+    TRACE( "iface %p, value %p\n", iface, value );
+    if (!value) return E_POINTER;
+    *value = ReadNoFence( &auto_rotation_preferences );
+    return S_OK;
 }
 
 static HRESULT WINAPI display_info_statics_put_AutoRotationPreferences( IDisplayInformationStatics *iface,
-        DisplayOrientations value )
+                                                                        DisplayOrientations value )
 {
-    FIXME( "iface %p, value %#x stub!\n", iface, value );
-    return E_NOTIMPL;
+    TRACE( "iface %p, value %#x\n", iface, value );
+    if (value & ~(DisplayOrientations_Landscape | DisplayOrientations_Portrait | DisplayOrientations_LandscapeFlipped |
+                  DisplayOrientations_PortraitFlipped)) return E_INVALIDARG;
+    InterlockedExchange( &auto_rotation_preferences, value );
+    return S_OK;
 }
 
 static HRESULT WINAPI display_info_statics_add_DisplayContentsInvalidated( IDisplayInformationStatics *iface,

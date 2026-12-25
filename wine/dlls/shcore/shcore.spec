@@ -149,7 +149,7 @@
 185 stub -noname SHGetSizeShared
 186 stub -noname SHUnlockShared
 187 stub -noname SHFreeShared
-188 stub -noname SHCreateWorkerWindowW
+188 stdcall -noname SHCreateWorkerWindowW(ptr ptr long long ptr long) shlwapi.#278
 189 stub -noname SHCreateOplockProvider
 190 stub -noname SHWindowsPolicy
 191 stub -noname SHWindowsPolicyGetValue

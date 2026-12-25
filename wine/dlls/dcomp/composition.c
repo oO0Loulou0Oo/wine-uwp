@@ -4375,25 +4375,30 @@ static BOOL surface_ensure_back_cache( struct drawing_surface *surface, UINT wid
 }
 
 /* A D3D12 frame: dxgi had the application's queue copy it into readback memory, so there is nothing to submit here. */
+/* Copies a swap chain's frame into the back cache, if its format is one we show. */
+static BOOL copy_swapchain_rows( struct drawing_surface *surface, DXGI_FORMAT format, const void *bits, UINT pitch, UINT width, UINT height )
+{
+    if (format != DXGI_FORMAT_B8G8R8A8_UNORM && format != DXGI_FORMAT_R8G8B8A8_UNORM)
+    {
+        static LONG once;
+        if (!InterlockedExchange( &once, 1 )) FIXME( "swap chain format %u is not shown.\n", format );
+        return FALSE;
+    }
+    if (!surface_ensure_back_cache( surface, width, height )) return FALSE;
+    surface->back_opaque = (format == DXGI_FORMAT_B8G8R8A8_UNORM ? copy_rows_opaque : copy_rows_opaque_rgba)
+                           ( surface->back_cache, bits, pitch, width, height );
+    return TRUE;
+}
+
 static BOOL read_d3d12_frame( struct drawing_surface *surface, UINT *count )
 {
     const struct wine_composition_frames_vtbl *vtbl = *(const struct wine_composition_frames_vtbl **)surface->frames;
     struct wine_composition_frame frame;
-    BOOL ok = FALSE;
+    BOOL ok;
 
     if (FAILED( vtbl->LockFrame( surface->frames, &frame ) )) return FALSE;
     *count = frame.count;
-    if (frame.format != DXGI_FORMAT_B8G8R8A8_UNORM && frame.format != DXGI_FORMAT_R8G8B8A8_UNORM)
-    {
-        static LONG once;
-        if (!InterlockedExchange( &once, 1 )) FIXME( "swap chain format %u is not shown.\n", frame.format );
-    }
-    else if (surface_ensure_back_cache( surface, frame.width, frame.height ))
-    {
-        surface->back_opaque = (frame.format == DXGI_FORMAT_B8G8R8A8_UNORM ? copy_rows_opaque : copy_rows_opaque_rgba)
-                               ( surface->back_cache, frame.bits, frame.pitch, frame.width, frame.height );
-        ok = TRUE;
-    }
+    ok = copy_swapchain_rows( surface, frame.format, frame.bits, frame.pitch, frame.width, frame.height );
     vtbl->UnlockFrame( surface->frames, frame.slot );
     return ok;
 }
@@ -4448,7 +4453,7 @@ static void CALLBACK swapchain_readback_job( PTP_CALLBACK_INSTANCE instance, voi
         if (FAILED( ID3D11Device_CreateTexture2D( device, &staging_desc, NULL, &surface->worker_staging ) ))
             surface->worker_staging = NULL;
     }
-    if (surface_ensure_back_cache( surface, desc.Width, desc.Height ) && surface->worker_staging && desc.Format == DXGI_FORMAT_B8G8R8A8_UNORM)
+    if (surface->worker_staging)
     {
         ID3D11Device_GetImmediateContext( device, &context );
         ID3D11DeviceContext_CopyResource( context, (ID3D11Resource *)surface->worker_staging, (ID3D11Resource *)texture );
@@ -4477,9 +4482,8 @@ static void CALLBACK swapchain_readback_job( PTP_CALLBACK_INSTANCE instance, voi
         }
         if (SUCCEEDED( ID3D11DeviceContext_Map( context, (ID3D11Resource *)surface->worker_staging, 0, D3D11_MAP_READ, 0, &map ) ))
         {
-            surface->back_opaque = copy_rows_opaque( surface->back_cache, map.pData, map.RowPitch, desc.Width, desc.Height );
+            ok = copy_swapchain_rows( surface, desc.Format, map.pData, map.RowPitch, desc.Width, desc.Height );
             ID3D11DeviceContext_Unmap( context, (ID3D11Resource *)surface->worker_staging, 0 );
-            ok = TRUE;
         }
         ID3D11DeviceContext_Release( context );
     }
