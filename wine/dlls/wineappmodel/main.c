@@ -1025,6 +1025,9 @@ static struct app_instance_statics app_instance_statics =
     {&instance_statics_vtbl},
 };
 
+/* background.c */
+extern IActivationFactory *background_task_registration_factory, *background_task_builder_factory, *time_trigger_factory;
+
 HRESULT WINAPI DllGetClassObject( REFCLSID clsid, REFIID riid, void **out )
 {
     FIXME( "clsid %s, riid %s, out %p stub!\n", debugstr_guid( clsid ), debugstr_guid( riid ), out );
@@ -1040,6 +1043,12 @@ HRESULT WINAPI DllGetActivationFactory( HSTRING classid, IActivationFactory **fa
     *factory = NULL;
     if (!wcscmp( name, class_name )) *factory = &manager.IActivationFactory_iface;
     else if (!wcscmp( name, app_instance_class_name )) *factory = &app_instance_statics.IActivationFactory_iface;
+    else if (!wcscmp( name, L"Windows.ApplicationModel.Background.BackgroundTaskRegistration" ))
+        *factory = background_task_registration_factory;
+    else if (!wcscmp( name, L"Windows.ApplicationModel.Background.BackgroundTaskBuilder" ))
+        *factory = background_task_builder_factory;
+    else if (!wcscmp( name, L"Windows.ApplicationModel.Background.TimeTrigger" ))
+        *factory = time_trigger_factory;
     else return CLASS_E_CLASSNOTAVAILABLE;
     return S_OK;
 }

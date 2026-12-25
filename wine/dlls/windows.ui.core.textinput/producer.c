@@ -524,6 +524,10 @@ static void raise_key_event( struct producer *impl, const MSG *msg )
     key_args_Release( &args->IKeyEventArgs_iface );
 }
 
+/* editcontext.c */
+extern BOOL edit_context_type_char( WCHAR ch );
+extern void edit_context_poll(void);
+
 static LRESULT CALLBACK producer_hook( int code, WPARAM wparam, LPARAM lparam )
 {
     MSG *msg = (MSG *)lparam;
@@ -541,12 +545,15 @@ static LRESULT CALLBACK producer_hook( int code, WPARAM wparam, LPARAM lparam )
     if (found) found->iface.lpVtbl->AddRef( &found->iface );
     LeaveCriticalSection( &producers_cs );
 
+    if (code == HC_ACTION && wparam == PM_REMOVE) edit_context_poll();
     if (found)
     {
         if (code == HC_ACTION && wparam == PM_REMOVE &&
             (msg->message == WM_KEYDOWN || msg->message == WM_KEYUP ||
              msg->message == WM_SYSKEYDOWN || msg->message == WM_SYSKEYUP))
             raise_key_event( found, msg );
+        if (code == HC_ACTION && wparam == PM_REMOVE && msg->message == WM_CHAR && edit_context_type_char( msg->wParam ))
+            msg->message = WM_NULL;
         found->iface.lpVtbl->Release( &found->iface );
     }
     return CallNextHookEx( hook, code, wparam, lparam );

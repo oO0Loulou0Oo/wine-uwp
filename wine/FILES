@@ -254,6 +254,7 @@ dlls/windows.ui.core.textinput/Makefile.in
 dlls/windows.ui.core.textinput/private.h
 dlls/windows.ui.core.textinput/producer.c
 dlls/windows.ui.core.textinput/services.c
+dlls/windows.ui.core.textinput/textupdate.c
 dlls/windows.ui.core.textinput/windows.ui.core.textinput.spec
 dlls/windows.ui/inputpane.c
 dlls/windows.web/json_array.c
@@ -542,6 +543,7 @@ dlls/kernelbase/kernelbase.h
 dlls/powrprof/powrprof.c
 dlls/powrprof/powrprof.spec
 dlls/wineappmodel/Makefile.in
+dlls/wineappmodel/background.c
 dlls/wineappmodel/classes.idl
 dlls/wineappmodel/main.c
 dlls/wineappmodel/wineappmodel.spec

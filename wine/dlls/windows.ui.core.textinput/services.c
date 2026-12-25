@@ -188,14 +188,12 @@ static HRESULT WINAPI core_text_services_manager_GetTrustLevel( ICoreTextService
     *trust_level = FullTrust;
     return S_OK;
 }
-static HRESULT WINAPI core_text_services_manager_get_InputLanguage( ICoreTextServicesManager *iface, ILanguage **value )
+HRESULT get_input_language( ILanguage **value )
 {
     ILanguageFactory *factory;
     WCHAR locale[LOCALE_NAME_MAX_LENGTH];
     HSTRING str, tag;
     HRESULT hr;
-
-    TRACE( "iface %p, value %p.\n", iface, value );
 
     /* No input-language switching: report the user's default locale. */
     if (!GetUserDefaultLocaleName( locale, ARRAY_SIZE(locale) )) wcscpy( locale, L"en-US" );
@@ -214,6 +212,12 @@ static HRESULT WINAPI core_text_services_manager_get_InputLanguage( ICoreTextSer
     }
     ILanguageFactory_Release( factory );
     return hr;
+}
+
+static HRESULT WINAPI core_text_services_manager_get_InputLanguage( ICoreTextServicesManager *iface, ILanguage **value )
+{
+    TRACE( "iface %p, value %p.\n", iface, value );
+    return get_input_language( value );
 }
 
 static HRESULT WINAPI core_text_services_manager_add_InputLanguageChanged( ICoreTextServicesManager *iface, ITypedEventHandler_CoreTextServicesManager_IInspectable *handler, EventRegistrationToken* cookie )

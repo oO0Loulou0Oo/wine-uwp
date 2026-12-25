@@ -34,6 +34,8 @@ closed-source Store apps install and run, with no source and no symbols for any 
 | Microsoft Mahjong | Playable as a guest: games start; no cloud saves |
 | Candy Crush Saga | Reaches its map of levels; its web pages need the WebView2 runtime (`wine-uwp webview2 --online`) |
 | City Destruction (Unity) | Starts and shows its first screen; not tried further |
+| Four in a Row Connect+ (Unity) | Playable: names can be typed, a match starts; Backspace doesn't erase in the name fields |
+| PACNINJA MAN & GHOSTS (Unity) | Playable with the keyboard |
 | Rabbit of Destiny (web app) | Playable with mouse and keyboard, about 50 fps; needs the WebView2 runtime |
 | Alien Shooter W (web app) | Reaches its first level, about 30 fps; needs the WebView2 runtime |
 | Secrets of the Vatican | Plays up to its first puzzle, in full screen; not tried further |

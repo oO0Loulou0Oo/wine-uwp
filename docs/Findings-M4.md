@@ -15752,10 +15752,22 @@ Three Unity games were tried; each stopped at its first window call with a C++/C
 
 City Destruction (Unity 2019.2, "Application type 'XAML'") shows its first screen, a subscription offer; not tried further.
 
-**Not solved: Unity's "Application type 'D3D'"** (Four in a Row Connect+, Unity 2021.1; PACNINJA MAN). The activation makes a second
-view, Unity accepts one `AppCallbacks`, and Activate fails with 0x80004005. With `WINE_UWP_DRIVE_VIEW=run` and
-`WINE_UWP_DRIVE_FIRST_VIEW=1` the activation succeeds, then Four in a Row calls a null function object on its main thread
-(UnityPlayer.dll+0xf064d7) and PACNINJA MAN shows no window. `WINE_UWP_NO_VIEW_PUMP=1` changes neither.
+**Unity's "Application type 'D3D'"** (Four in a Row Connect+, Unity 2021.1; PACNINJA MAN) needed four things:
+
+- CoreApplication makes a second view and its activation fails with 0x80004005. `WINE_UWP_DRIVE_VIEW=run` with
+  `WINE_UWP_DRIVE_FIRST_VIEW=1` starts the first one; both games have a profile with them. Not made automatic.
+- Both then called a null function object on Unity's main thread (UnityPlayer.dll+0xf064d7 in the first). That thread waits
+  alertably and takes any wake-up for a call queued to it; ours was the activation APC, which `do_activate` queues to every
+  thread of the process. `open_app_thread` now skips the threads started by a DLL of the package.
+- PACNINJA MAN lists its background tasks at startup. `biwinrt.dll` is a client of a service Wine doesn't have and throws
+  EPT_S_NOT_REGISTERED (0x6d9), which closed the game. `wineappmodel` has BackgroundTaskRegistration, BackgroundTaskBuilder and
+  TimeTrigger now: no task from before, and a registered one never runs.
+- Text fields stayed empty. While Unity has a CoreTextEditContext it drops the window's characters and waits for `TextUpdating`,
+  which was never raised (and before that it gave up, for want of `IWeakReferenceSource`). `producer_hook` now gives WM_CHAR to the
+  focused context. XAML's contexts, known by their `IPrivateEditContext`, are left out: XAML reads the characters itself.
+
+Left in Four in a Row: Backspace changes Unity's own copy of the text, not the field shown. `InputPane` (twinapi.dll) still fails
+with 0x80040154, without visible effect. Composed input (IME) is not raised.
 
 ## Apps that are web pages, December 25, 2026
 

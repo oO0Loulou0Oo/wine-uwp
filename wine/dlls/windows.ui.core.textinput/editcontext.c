@@ -16,6 +16,7 @@
  */
 
 #include "private.h"
+#include "weakref.h"
 
 WINE_DEFAULT_DEBUG_CHANNEL(coreinputview);
 
@@ -52,7 +53,7 @@ struct core_text_edit_context
     ICoreTextEditContext ICoreTextEditContext_iface;
     ICoreTextEditContext2 ICoreTextEditContext2_iface;
     IPrivateEditContext IPrivateEditContext_iface;
-    LONG ref;
+    struct weak_reference_source weak_reference_source;   /* Unity asks for a weak reference and gives up on text without */
     DWORD input_settings;
     boolean handwriting_enabled, handwriting_visible, multi_line;
     HSTRING name;
@@ -60,7 +61,33 @@ struct core_text_edit_context
     boolean read_only;
     CoreTextInputPaneDisplayPolicy pane_policy;
     LONG next_token;
+    /* typed text, see edit_context_type_char(); the last handler added is the one called */
+    DWORD thread;
+    BOOL is_xaml;                 /* XAML asks for IPrivateEditContext and takes its text from the window's characters */
+    CoreTextRange selection;
+    BOOL selection_known;         /* told by the app. Asking it again is wrong: with a new field in the same context, Unity
+                                   * says 0-0 when it empties the text and still answers with the old field's caret */
+    BOOL ask_selection;           /* since the focus came */
+    WCHAR high_surrogate;
+    ITypedEventHandler_CoreTextEditContext_CoreTextSelectionRequestedEventArgs *selection_requested;
+    ITypedEventHandler_CoreTextEditContext_CoreTextTextUpdatingEventArgs *text_updating;
+    EventRegistrationToken selection_requested_token, text_updating_token;
 };
+
+/* textupdate.c */
+extern void raise_selection_requested( ICoreTextEditContext *context, ITypedEventHandler_CoreTextEditContext_CoreTextSelectionRequestedEventArgs *handler );
+extern HRESULT raise_text_updating( ICoreTextEditContext *context, ITypedEventHandler_CoreTextEditContext_CoreTextTextUpdatingEventArgs *handler,
+                                    const WCHAR *text, UINT32 len, CoreTextRange *selection );
+
+static SRWLOCK focused_lock = SRWLOCK_INIT;
+static struct core_text_edit_context *focused;   /* the context told of a focus last, not referenced */
+
+static void leave_focus( struct core_text_edit_context *impl )
+{
+    AcquireSRWLockExclusive( &focused_lock );
+    if (focused == impl) focused = NULL;
+    ReleaseSRWLockExclusive( &focused_lock );
+}
 
 static inline struct core_text_edit_context *impl_from_ICoreTextEditContext( ICoreTextEditContext *iface )
 {
@@ -91,7 +118,15 @@ static HRESULT WINAPI edit_context_QueryInterface( ICoreTextEditContext *iface, 
 
     if (IsEqualGUID( iid, &IID_IPrivateEditContext ))
     {
+        impl->is_xaml = TRUE;
         *out = &impl->IPrivateEditContext_iface;
+        IUnknown_AddRef( (IUnknown *)*out );
+        return S_OK;
+    }
+
+    if (IsEqualGUID( iid, &IID_IWeakReferenceSource ))
+    {
+        *out = &impl->weak_reference_source.IWeakReferenceSource_iface;
         IUnknown_AddRef( (IUnknown *)*out );
         return S_OK;
     }
@@ -104,15 +139,18 @@ static HRESULT WINAPI edit_context_QueryInterface( ICoreTextEditContext *iface, 
 static ULONG WINAPI edit_context_AddRef( ICoreTextEditContext *iface )
 {
     struct core_text_edit_context *impl = impl_from_ICoreTextEditContext( iface );
-    return InterlockedIncrement( &impl->ref );
+    return weak_reference_strong_add_ref( &impl->weak_reference_source );
 }
 
 static ULONG WINAPI edit_context_Release( ICoreTextEditContext *iface )
 {
     struct core_text_edit_context *impl = impl_from_ICoreTextEditContext( iface );
-    ULONG ref = InterlockedDecrement( &impl->ref );
+    ULONG ref = weak_reference_strong_release( &impl->weak_reference_source );
     if (!ref)
     {
+        leave_focus( impl );
+        if (impl->selection_requested) ITypedEventHandler_CoreTextEditContext_CoreTextSelectionRequestedEventArgs_Release( impl->selection_requested );
+        if (impl->text_updating) ITypedEventHandler_CoreTextEditContext_CoreTextTextUpdatingEventArgs_Release( impl->text_updating );
         WindowsDeleteString( impl->name );
         free( impl );
     }
@@ -228,25 +266,68 @@ static HRESULT remove_event( ICoreTextEditContext *iface, const char *name, Even
         return remove_event( iface, #name, cookie );                                                      \
     }
 
+#define DEFINE_RAISED_EVENT(name, field, type)                                                            \
+    static HRESULT WINAPI edit_context_add_##name( ICoreTextEditContext *iface, type *handler,           \
+                                                   EventRegistrationToken *cookie )                      \
+    {                                                                                                     \
+        struct core_text_edit_context *impl = impl_from_ICoreTextEditContext( iface );                    \
+        TRACE( "iface %p, " #name " handler %p.\n", iface, handler );                                     \
+        if (!handler) return E_POINTER;                                                                   \
+        cookie->value = InterlockedIncrement( &impl->next_token );                                        \
+        type##_AddRef( handler );                                                                         \
+        if (impl->field) type##_Release( impl->field );                                                   \
+        impl->field = handler;                                                                            \
+        impl->field##_token = *cookie;                                                                    \
+        return S_OK;                                                                                      \
+    }                                                                                                     \
+    static HRESULT WINAPI edit_context_remove_##name( ICoreTextEditContext *iface, EventRegistrationToken cookie ) \
+    {                                                                                                     \
+        struct core_text_edit_context *impl = impl_from_ICoreTextEditContext( iface );                    \
+        if (!impl->field || impl->field##_token.value != cookie.value) return S_OK;                       \
+        type##_Release( impl->field );                                                                    \
+        impl->field = NULL;                                                                               \
+        return S_OK;                                                                                      \
+    }
+
 DEFINE_EVENT( TextRequested, ITypedEventHandler_CoreTextEditContext_CoreTextTextRequestedEventArgs )
-DEFINE_EVENT( SelectionRequested, ITypedEventHandler_CoreTextEditContext_CoreTextSelectionRequestedEventArgs )
+DEFINE_RAISED_EVENT( SelectionRequested, selection_requested, ITypedEventHandler_CoreTextEditContext_CoreTextSelectionRequestedEventArgs )
 DEFINE_EVENT( LayoutRequested, ITypedEventHandler_CoreTextEditContext_CoreTextLayoutRequestedEventArgs )
-DEFINE_EVENT( TextUpdating, ITypedEventHandler_CoreTextEditContext_CoreTextTextUpdatingEventArgs )
+DEFINE_RAISED_EVENT( TextUpdating, text_updating, ITypedEventHandler_CoreTextEditContext_CoreTextTextUpdatingEventArgs )
 DEFINE_EVENT( SelectionUpdating, ITypedEventHandler_CoreTextEditContext_CoreTextSelectionUpdatingEventArgs )
 DEFINE_EVENT( FormatUpdating, ITypedEventHandler_CoreTextEditContext_CoreTextFormatUpdatingEventArgs )
 DEFINE_EVENT( CompositionStarted, ITypedEventHandler_CoreTextEditContext_CoreTextCompositionStartedEventArgs )
 DEFINE_EVENT( CompositionCompleted, ITypedEventHandler_CoreTextEditContext_CoreTextCompositionCompletedEventArgs )
 DEFINE_EVENT( FocusRemoved, ITypedEventHandler_CoreTextEditContext_IInspectable )
 
+/* also called by textupdate.c with the answer to SelectionRequested */
+void edit_context_set_selection( ICoreTextEditContext *iface, CoreTextRange selection )
+{
+    struct core_text_edit_context *impl = impl_from_ICoreTextEditContext( iface );
+
+    impl->selection = selection;
+    impl->selection_known = TRUE;
+}
+
 static HRESULT WINAPI edit_context_NotifyFocusEnter( ICoreTextEditContext *iface )
 {
+    struct core_text_edit_context *impl = impl_from_ICoreTextEditContext( iface );
+
     TRACE( "iface %p.\n", iface );
+    AcquireSRWLockExclusive( &focused_lock );
+    focused = impl;
+    ReleaseSRWLockExclusive( &focused_lock );
+    if (!impl->selection_known)
+    {
+        impl->ask_selection = TRUE;
+        PostThreadMessageW( impl->thread, WM_NULL, 0, 0 );   /* for edit_context_poll() */
+    }
     return S_OK;
 }
 
 static HRESULT WINAPI edit_context_NotifyFocusLeave( ICoreTextEditContext *iface )
 {
     TRACE( "iface %p.\n", iface );
+    leave_focus( impl_from_ICoreTextEditContext( iface ) );
     return S_OK;
 }
 
@@ -255,12 +336,14 @@ static HRESULT WINAPI edit_context_NotifyTextChanged( ICoreTextEditContext *ifac
 {
     TRACE( "iface %p, modified %d-%d, new_length %d, selection %d-%d.\n", iface, modified.StartCaretPosition,
            modified.EndCaretPosition, new_length, selection.StartCaretPosition, selection.EndCaretPosition );
+    edit_context_set_selection( iface, selection );
     return S_OK;
 }
 
 static HRESULT WINAPI edit_context_NotifySelectionChanged( ICoreTextEditContext *iface, CoreTextRange selection )
 {
     TRACE( "iface %p, selection %d-%d.\n", iface, selection.StartCaretPosition, selection.EndCaretPosition );
+    edit_context_set_selection( iface, selection );
     return S_OK;
 }
 
@@ -436,15 +519,75 @@ static const struct ICoreTextEditContext2Vtbl edit_context2_vtbl =
     edit_context2_remove_NotifyFocusLeaveCompleted,
 };
 
+/* the focused context of this thread that takes typed text, with a reference */
+static struct core_text_edit_context *get_typing_context(void)
+{
+    struct core_text_edit_context *impl;
+
+    AcquireSRWLockShared( &focused_lock );
+    if ((impl = focused) && !impl->is_xaml && !impl->read_only && impl->text_updating && impl->thread == GetCurrentThreadId())
+        ICoreTextEditContext_AddRef( &impl->ICoreTextEditContext_iface );
+    else impl = NULL;
+    ReleaseSRWLockShared( &focused_lock );
+    return impl;
+}
+
+/* Called for each message of the window's thread: ask a context that has just got the focus for its selection, outside of
+ * the app's call of NotifyFocusEnter. */
+void edit_context_poll(void)
+{
+    struct core_text_edit_context *impl;
+
+    if (!focused || !(impl = get_typing_context())) return;
+    if (impl->ask_selection)
+    {
+        impl->ask_selection = FALSE;
+        if (impl->selection_requested)
+            raise_selection_requested( &impl->ICoreTextEditContext_iface, impl->selection_requested );
+    }
+    ICoreTextEditContext_Release( &impl->ICoreTextEditContext_iface );
+}
+
+/* A typed character, on the window's thread. Windows gives it to the focused edit context as TextUpdating, in place of
+ * WM_CHAR: Unity ignores the window's characters while it has a context. Control characters stay with the window.
+ * Returns whether the context took it. */
+BOOL edit_context_type_char( WCHAR ch )
+{
+    struct core_text_edit_context *impl;
+    WCHAR text[2];
+    UINT32 len = 0;
+
+    if (ch < ' ' || ch == 0x7f) return FALSE;
+
+    if (!(impl = get_typing_context())) return FALSE;
+
+    if (IS_HIGH_SURROGATE( ch )) impl->high_surrogate = ch;
+    else
+    {
+        if (IS_LOW_SURROGATE( ch ) && impl->high_surrogate) text[len++] = impl->high_surrogate;
+        text[len++] = ch;
+        impl->high_surrogate = 0;
+        raise_text_updating( &impl->ICoreTextEditContext_iface, impl->text_updating, text, len, &impl->selection );
+    }
+    ICoreTextEditContext_Release( &impl->ICoreTextEditContext_iface );
+    return TRUE;
+}
+
 HRESULT core_text_edit_context_create( ICoreTextEditContext **out )
 {
     struct core_text_edit_context *impl;
+    HRESULT hr;
 
     if (!(impl = calloc( 1, sizeof(*impl) ))) return E_OUTOFMEMORY;
     impl->ICoreTextEditContext_iface.lpVtbl = &edit_context_vtbl;
     impl->ICoreTextEditContext2_iface.lpVtbl = &edit_context2_vtbl;
     impl->IPrivateEditContext_iface.lpVtbl = &private_vtbl;
-    impl->ref = 1;
+    if (FAILED( hr = weak_reference_source_init( &impl->weak_reference_source, (IUnknown *)&impl->ICoreTextEditContext_iface ) ))
+    {
+        free( impl );
+        return hr;
+    }
+    impl->thread = GetCurrentThreadId();
     impl->input_scope = CoreTextInputScope_Default;
     impl->pane_policy = CoreTextInputPaneDisplayPolicy_Automatic;
     *out = &impl->ICoreTextEditContext_iface;
