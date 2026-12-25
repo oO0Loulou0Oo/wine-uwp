@@ -1635,6 +1635,9 @@ static void register_wine_classes(void)
     if (in_sys32( L"wineappmodel.dll" ))
     {
         set_class( L"Windows.ApplicationModel.Background.BackgroundExecutionManager", L"wineappmodel.dll", 0 );
+        set_class( L"Windows.ApplicationModel.Background.BackgroundTaskRegistration", L"wineappmodel.dll", 0 );
+        set_class( L"Windows.ApplicationModel.Background.BackgroundTaskBuilder", L"wineappmodel.dll", 0 );
+        set_class( L"Windows.ApplicationModel.Background.TimeTrigger", L"wineappmodel.dll", 0 );
         /* Windows' is execmodelclient.dll's, a client of the process lifetime manager */
         set_class( L"Windows.ApplicationModel.AppInstance", L"wineappmodel.dll", 0 );
     }
@@ -1971,6 +1974,9 @@ static void collect_checked_classes( BOOL write )
     if (in_sys32( L"wineappmodel.dll" ))
     {
         check_class( L"Windows.ApplicationModel.Background.BackgroundExecutionManager", L"wineappmodel.dll", 0 );
+        check_class( L"Windows.ApplicationModel.Background.BackgroundTaskRegistration", L"wineappmodel.dll", 0 );
+        check_class( L"Windows.ApplicationModel.Background.BackgroundTaskBuilder", L"wineappmodel.dll", 0 );
+        check_class( L"Windows.ApplicationModel.Background.TimeTrigger", L"wineappmodel.dll", 0 );
         check_class( L"Windows.ApplicationModel.AppInstance", L"wineappmodel.dll", 0 );
     }
     if (in_sys32( L"windows.system.profile.integritypolicy.dll" ))

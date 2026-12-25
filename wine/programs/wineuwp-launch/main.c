@@ -34,7 +34,7 @@
  *      with 0x80070032).
  *   4. CoreMessagingRegistrar started and RUNNING: CoreMessaging.dll waits for it before the first CoreDispatcher.
  *   5. the app (UWP_EXE, or --exe), from the stage directory, with the rest of the command line; its exit code is
- *      ours.
+ *      ours. An app that is a web page (WINE_UWP_START_PAGE, or the manifest's StartPage) is shown by webapp.c instead.
  *
  * local.env, same format and optional, is read last on both paths, so what it sets wins: settings that belong to this
  * install rather than to the package (install-app.py keeps it across updates).
@@ -67,10 +67,12 @@
 #include "winuser.h"
 #include "psapi.h"
 
+#include "launch.h"
+
 static WCHAR dir[MAX_PATH];
 static BOOL quiet;   /* started by run.sh: report on stderr, no message box */
 
-static void fail( const WCHAR *format, ... )
+void fail( const WCHAR *format, ... )
 {
     WCHAR text[1024];
     va_list args;
@@ -491,12 +493,40 @@ static void to_windows_path( WCHAR *path, size_t size )
     for (p = path; *p; p++) if (*p == '/') *p = '\\';
 }
 
+/* The page an app without a program starts with: StartPage="..." of its manifest, or NULL. */
+static WCHAR *manifest_start_page(void)
+{
+    WCHAR path[MAX_PATH], *page = NULL;
+    char *text = NULL, *start, *end;
+    LARGE_INTEGER size;
+    HANDLE file;
+    DWORD len;
+    int count;
+
+    swprintf( path, ARRAY_SIZE(path), L"%s\\AppxManifest.xml", dir );
+    file = CreateFileW( path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL );
+    if (file == INVALID_HANDLE_VALUE) return NULL;
+    if (GetFileSizeEx( file, &size ) && size.QuadPart < 0x1000000 && (text = malloc( size.QuadPart + 1 )) &&
+        ReadFile( file, text, size.QuadPart, &len, NULL ))
+    {
+        text[len] = 0;
+        if ((start = strstr( text, " StartPage=\"" )) && (end = strchr( start += 12, '"' )) && end > start)
+        {
+            count = MultiByteToWideChar( CP_UTF8, 0, start, end - start, NULL, 0 );
+            if ((page = calloc( count + 1, sizeof(*page) ))) MultiByteToWideChar( CP_UTF8, 0, start, end - start, page, count );
+        }
+    }
+    free( text );
+    CloseHandle( file );
+    return page;
+}
+
 int WINAPI wWinMain( HINSTANCE instance, HINSTANCE prev, WCHAR *cmdline, int show )
 {
     STARTUPINFOW si = { sizeof(si) };
     PROCESS_INFORMATION pi;
     WCHAR arg[MAX_PATH], defaults[MAX_PATH] = L"", graphics[64] = L"", exe_arg[MAX_PATH] = L"";
-    WCHAR *exe, *family, *path, *command, *p, *slash, *injects, *spec, *ctx;
+    WCHAR *exe, *page, *family, *path, *command, *p, *slash, *injects, *spec, *ctx;
     const WCHAR *tail = GetCommandLineW(), *rest;
     BOOL staged = FALSE;
     DWORD code = 0;
@@ -547,8 +577,10 @@ int WINAPI wWinMain( HINSTANCE instance, HINSTANCE prev, WCHAR *cmdline, int sho
         SetEnvironmentVariableW( L"WINE_HACK_NATIVE_SYSCALLS", L"1" );
 
     exe = *exe_arg ? wcsdup( exe_arg ) : env( L"UWP_EXE" );
+    if (!*exe_arg && (page = env( L"WINE_UWP_START_PAGE" )) && *page) return run_web_app( dir, page );
     if (!exe || !*exe)
     {
+        if ((page = manifest_start_page())) return run_web_app( dir, page );
         fail( L"identity.env names no UWP_EXE" );
         return 1;
     }

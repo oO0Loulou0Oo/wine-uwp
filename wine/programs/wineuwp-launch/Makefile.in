@@ -1,7 +1,8 @@
 MODULE    = wineuwp-launch.exe
-IMPORTS   = advapi32 user32 psapi
+IMPORTS   = uuid advapi32 user32 gdi32 ole32 psapi
 
 EXTRADLLFLAGS = -mwindows -municode
 
 SOURCES = \
-	main.c
+	main.c \
+	webapp.c

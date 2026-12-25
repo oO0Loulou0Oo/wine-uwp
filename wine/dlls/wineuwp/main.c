@@ -3098,6 +3098,26 @@ static BOOL queue_activate_apc_to_owner( struct registrar *reg )
     return FALSE;
 }
 
+/* Whether a thread was started by a DLL of the package. Such a thread is the app's own worker and never a view's, and it
+ * may not expect an APC: Unity's main loop waits alertably and takes any wake-up for a call to run, which is then NULL. */
+static BOOL started_by_app_dll( DWORD tid )
+{
+    HANDLE thr = OpenThread( THREAD_QUERY_INFORMATION, FALSE, tid );
+    WCHAR dir[MAX_PATH], path[MAX_PATH], *slash;
+    HMODULE module = NULL;
+    void *start = NULL;
+    NTSTATUS status;
+
+    if (!thr) return FALSE;
+    status = NtQueryInformationThread( thr, ThreadQuerySetWin32StartAddress, &start, sizeof(start), NULL );
+    CloseHandle( thr );
+    if (status || !start || !GetModuleHandleExW( GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                                                 start, &module ) || module == GetModuleHandleW( NULL )) return FALSE;
+    if (!GetModuleFileNameW( NULL, dir, ARRAY_SIZE(dir) ) || !(slash = wcsrchr( dir, '\\' ))) return FALSE;
+    slash[1] = 0;
+    return GetModuleFileNameW( module, path, ARRAY_SIZE(path) ) && !wcsnicmp( path, dir, wcslen( dir ) );
+}
+
 /* Wine's internal worker threads sit in *alertable* waits, so an APC queued onto one runs inside
  * that wait. That is fatal for the RPC server thread: drive_view_startup_apc reaches
  * CoUnmarshalInterface on the global interface table, which makes an outgoing RPC call - and the
@@ -3111,6 +3131,11 @@ static HANDLE open_app_thread( DWORD tid, DWORD access )
     BOOL service = FALSE;
 
     if (!thr) return NULL;
+    if (started_by_app_dll( tid ))
+    {
+        CloseHandle( thr );
+        return NULL;
+    }
     if (SUCCEEDED( GetThreadDescription( thr, &desc ) ) && desc)
     {
         service = !wcsnicmp( desc, L"wine", 4 );

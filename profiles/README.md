@@ -19,6 +19,7 @@ Keys the installer reads:
 
 | Key | Effect |
 | --- | --- |
+| `WINE_UWP_START_PAGE=index.html` | show this page of the package (or an `https://` one) with the WebView2 runtime instead of starting the app's program, for apps that are only a web page |
 | `WINE_UWP_NATIVE_D3D=1` | link DXVK (`dxgi`, `d3d11`) and vkd3d-proton (`d3d12`, `d3d12core`) beside each executable that imports them, as for GDK games (`packaging/install-d3d-runtime.sh --download` provides them) |
 
 Everything else is an environment variable for the app; the ones profiles use:

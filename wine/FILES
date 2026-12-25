@@ -254,6 +254,7 @@ dlls/windows.ui.core.textinput/Makefile.in
 dlls/windows.ui.core.textinput/private.h
 dlls/windows.ui.core.textinput/producer.c
 dlls/windows.ui.core.textinput/services.c
+dlls/windows.ui.core.textinput/textupdate.c
 dlls/windows.ui.core.textinput/windows.ui.core.textinput.spec
 dlls/windows.ui/inputpane.c
 dlls/windows.web/json_array.c
@@ -388,7 +389,9 @@ dlls/windows.ui.notifications/classes.idl
 dlls/windows.ui.notifications/main.c
 dlls/windows.ui.notifications/windows.ui.notifications.spec
 programs/wineuwp-launch/Makefile.in
+programs/wineuwp-launch/launch.h
 programs/wineuwp-launch/main.c
+programs/wineuwp-launch/webapp.c
 programs/wineuwp-setup/Makefile.in
 programs/wineuwp-setup/main.c
 include/windows.system.idl
@@ -540,6 +543,7 @@ dlls/kernelbase/kernelbase.h
 dlls/powrprof/powrprof.c
 dlls/powrprof/powrprof.spec
 dlls/wineappmodel/Makefile.in
+dlls/wineappmodel/background.c
 dlls/wineappmodel/classes.idl
 dlls/wineappmodel/main.c
 dlls/wineappmodel/wineappmodel.spec

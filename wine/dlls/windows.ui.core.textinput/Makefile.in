@@ -7,5 +7,6 @@ SOURCES = \
 	main.c \
 	producer.c \
 	services.c \
+	textupdate.c \
 	vector.c \
 	weakref.c
