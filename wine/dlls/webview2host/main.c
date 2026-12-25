@@ -50,6 +50,7 @@
 #include "objbase.h"
 #include "oleidl.h"
 #include "wincodec.h"
+#include "wincrypt.h"
 
 #include "wine/asm.h"
 #include "wine/debug.h"
@@ -105,7 +106,8 @@ enum
     ENVIRONMENT_CreateControllerWithOptions = 21,
     ENVIRONMENT_CreateCompositionControllerWithOptions = 22,
     ENVIRONMENT_SLOTS = 23,         /* ICoreWebView2Environment10 */
-    WEBVIEW_CapturePreview = 30,
+    WEBVIEW_CapturePreview = 30, WEBVIEW_CallDevToolsProtocolMethod = 36, WEBVIEW_GetDevToolsProtocolEventReceiver = 42,
+    RECEIVER_add_DevToolsProtocolEventReceived = 3, EVENT_get_ParameterObjectAsJson = 3,
     OPTIONS_get_AdditionalBrowserArguments = 3,
     OPTIONS_put_AdditionalBrowserArguments = 4,
     HANDLER_Invoke = 3,
@@ -124,6 +126,9 @@ typedef HRESULT (WINAPI *fn_wstr)( IUnknown *, const WCHAR * );
 typedef HRESULT (WINAPI *fn_create)( IUnknown *, HWND, IUnknown * );
 typedef HRESULT (WINAPI *fn_create_opts)( IUnknown *, HWND, IUnknown *, IUnknown * );
 typedef HRESULT (WINAPI *fn_capture)( IUnknown *, int, IStream *, IUnknown * );
+typedef HRESULT (WINAPI *fn_method)( IUnknown *, const WCHAR *, const WCHAR *, IUnknown * );
+typedef HRESULT (WINAPI *fn_receiver)( IUnknown *, const WCHAR *, IUnknown ** );
+typedef HRESULT (WINAPI *fn_listen)( IUnknown *, IUnknown *, INT64 * );
 typedef HRESULT (WINAPI *fn_invoke)( IUnknown *, HRESULT, IUnknown * );
 
 /*
@@ -187,6 +192,7 @@ struct host
     HWND owner, popup;
     RECT bounds;
     BOOL visible, capturing, closed;
+    BOOL stream_asked, streaming;   /* pictures come from the browser as it draws them */
     HBITMAP frame;
     int frame_w, frame_h;
     LONG tokens;
@@ -582,7 +588,7 @@ static void host_show_frame( struct host *host, IStream *stream )
             host->frame_w = w;
             host->frame_h = h;
             InvalidateRect( host->popup, NULL, FALSE );
-            if (traced++ < 3) TRACE( "frame %ux%u\n", w, h );
+            if (traced++ < 3 || !(traced % 100)) TRACE( "frame %d %ux%u at %lu ms\n", traced, w, h, GetTickCount() );
         }
         else if (bmp) DeleteObject( bmp );
     }
@@ -603,7 +609,8 @@ static HRESULT WINAPI capture_done_Invoke( IUnknown *iface, HRESULT hr )
         TRACE( "CapturePreview -> %#lx\n", hr );
     }
     done->host->capturing = FALSE;
-    if (SUCCEEDED(hr) && !done->host->closed) host_show_frame( done->host, done->stream );
+    if (SUCCEEDED(hr) && !done->host->closed)
+        host_show_frame( done->host, done->stream );
     return S_OK;
 }
 
@@ -616,6 +623,121 @@ static void capture_done_destroy( struct handler *handler )
 
 static void *capture_done_vtbl[] = { handler_QueryInterface, handler_AddRef, handler_Release, capture_done_Invoke };
 
+/* ---- the page as a stream, for games (wineuwp-launch's web apps ask for it) ----
+ *
+ * The browser's screencast sends a JPEG for each frame it draws, four to five times as many as CapturePreview gives of a
+ * WebGL page. It waits for an answer to each, so it does not run ahead of us. */
+
+struct stream_handler
+{
+    struct handler handler;
+    struct host *host;
+};
+
+static HRESULT WINAPI stream_QueryInterface( IUnknown *iface, REFIID iid, void **out )
+{
+    if (IsEqualGUID( iid, &IID_IMarshal ) || IsEqualGUID( iid, &IID_IAgileObject ))
+    {
+        *out = NULL;
+        return E_NOINTERFACE;
+    }
+    *out = iface;   /* the handler's own interface */
+    IUnknown_AddRef( iface );
+    return S_OK;
+}
+
+static void stream_handler_destroy( struct handler *handler )
+{
+    host_release( CONTAINING_RECORD( handler, struct stream_handler, handler )->host );
+}
+
+static HRESULT WINAPI method_done_Invoke( IUnknown *iface, HRESULT hr, const WCHAR *result )
+{
+    if (FAILED(hr)) TRACE( "-> %#lx %s\n", hr, debugstr_w( result ) );
+    return S_OK;
+}
+
+static HRESULT WINAPI stream_frame_Invoke( IUnknown *iface, IUnknown *sender, IUnknown *event );
+
+static void *method_done_vtbl[] = { stream_QueryInterface, handler_AddRef, handler_Release, method_done_Invoke };
+static void *stream_frame_vtbl[] = { stream_QueryInterface, handler_AddRef, handler_Release, stream_frame_Invoke };
+
+static IUnknown *create_stream_handler( struct host *host, void **vtbl )
+{
+    struct stream_handler *object;
+
+    if (!(object = calloc( 1, sizeof(*object) ))) return NULL;
+    object->handler.vtbl = vtbl;
+    object->handler.ref = 1;
+    object->handler.destroy = stream_handler_destroy;
+    object->host = host;
+    host_addref( host );
+    return (IUnknown *)&object->handler;
+}
+
+static HRESULT host_call_browser( struct host *host, const WCHAR *method, const WCHAR *params )
+{
+    IUnknown *done;
+    HRESULT hr;
+
+    if (!(done = create_stream_handler( host, method_done_vtbl ))) return E_OUTOFMEMORY;
+    hr = CALL( fn_method, host->webview, WEBVIEW_CallDevToolsProtocolMethod, method, params, done );
+    IUnknown_Release( done );
+    return hr;
+}
+
+/* {"data":"<base64>","metadata":{...},"sessionId":n} */
+static HRESULT WINAPI stream_frame_Invoke( IUnknown *iface, IUnknown *sender, IUnknown *event )
+{
+    struct host *host = ((struct stream_handler *)iface)->host;
+    WCHAR *json = NULL, *data, *end, *session, answer[48];
+    IStream *stream;
+    HGLOBAL mem;
+    DWORD size = 0;
+
+    if (host->closed || FAILED(CALL( fn_out, event, EVENT_get_ParameterObjectAsJson, (void **)&json ))) return S_OK;
+    if ((session = wcsstr( json, L"\"sessionId\":" )))
+    {
+        swprintf( answer, ARRAY_SIZE(answer), L"{\"sessionId\":%d}", _wtoi( session + 12 ) );
+        host_call_browser( host, L"Page.screencastFrameAck", answer );
+    }
+    if ((data = wcsstr( json, L"\"data\":\"" )) && (end = wcschr( data += 8, '"' )) &&
+        CryptStringToBinaryW( data, end - data, CRYPT_STRING_BASE64, NULL, &size, NULL, NULL ) &&
+        (mem = GlobalAlloc( GMEM_MOVEABLE, size )))
+    {
+        CryptStringToBinaryW( data, end - data, CRYPT_STRING_BASE64, GlobalLock( mem ), &size, NULL, NULL );
+        GlobalUnlock( mem );
+        if (SUCCEEDED(CreateStreamOnHGlobal( mem, TRUE, &stream )))
+        {
+            host->streaming = TRUE;
+            host_show_frame( host, stream );
+            IStream_Release( stream );
+        }
+        else GlobalFree( mem );
+    }
+    CoTaskMemFree( json );
+    return S_OK;
+}
+
+static void host_start_stream( struct host *host )
+{
+    IUnknown *receiver, *frame;
+    INT64 token;
+    HRESULT hr;
+
+    host->stream_asked = TRUE;
+    if (!GetEnvironmentVariableW( L"WINE_UWP_WEBVIEW2_STREAM", NULL, 0 ) ||
+        FAILED(CALL( fn_receiver, host->webview, WEBVIEW_GetDevToolsProtocolEventReceiver, L"Page.screencastFrame", &receiver ))) return;
+    if ((frame = create_stream_handler( host, stream_frame_vtbl )))
+    {
+        hr = CALL( fn_listen, receiver, RECEIVER_add_DevToolsProtocolEventReceived, frame, &token );
+        if (SUCCEEDED(hr)) hr = host_call_browser( host, L"Page.startScreencast", L"{\"format\":\"jpeg\",\"quality\":85}" );
+        TRACE( "stream -> %#lx\n", hr );
+        IUnknown_Release( frame );
+    }
+    IUnknown_Release( receiver );
+}
+
 static void host_capture( struct host *host )
 {
     struct capture_done *done;
@@ -625,6 +747,8 @@ static void host_capture( struct host *host )
 
     if (host->capturing || host->closed || !host->visible || !IsWindowVisible( host->popup )) return;
     if (!host->webview && FAILED(CALL( fn_out, host->real, CONTROLLER_get_CoreWebView2, (void **)&host->webview ))) return;
+    if (!host->stream_asked) host_start_stream( host );
+    if (host->streaming) return;
     if (FAILED(CreateStreamOnHGlobal( NULL, TRUE, &stream ))) return;
     if (!(done = calloc( 1, sizeof(*done) )))
     {
@@ -915,7 +1039,7 @@ static void environment_created_destroy( struct handler *handler )
 
 static void *environment_created_vtbl[] = { handler_QueryInterface, handler_AddRef, handler_Release, environment_created_Invoke };
 
-static const WCHAR extra_args[] = L"--disable-gpu --disable-gpu-compositing";
+static const WCHAR extra_args[] = L"--disable-gpu --disable-gpu-compositing --enable-unsafe-swiftshader";
 
 static void add_browser_arguments( IUnknown *options )
 {

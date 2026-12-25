@@ -15757,4 +15757,17 @@ view, Unity accepts one `AppCallbacks`, and Activate fails with 0x80004005. With
 `WINE_UWP_DRIVE_FIRST_VIEW=1` the activation succeeds, then Four in a Row calls a null function object on its main thread
 (UnityPlayer.dll+0xf064d7) and PACNINJA MAN shows no window. `WINE_UWP_NO_VIEW_PUMP=1` changes neither.
 
-Alien Shooter W opens a window that stays blue, with next to no CPU use; not looked into.
+## Apps that are web pages, December 25, 2026
+
+A package can have no program at all: Rabbit of Destiny's manifest has `StartPage="index.html"`, which Windows runs in WWAHost.
+`wineuwp-launch` said "identity.env names no UWP_EXE". It now shows the page itself (`webapp.c`) with the WebView2 runtime, the
+package folder mapped to `https://ms-appx-web.example/`. F11 is full screen. The page gets the few `Windows.UI` calls Construct 2's
+start script makes, no more. `WINE_UWP_START_PAGE` does the same for an app whose program only shows a page: Alien Shooter W's
+window stayed blue because its XAML page never opened its WebView (why was not found).
+
+- Tried for showing the browser's own window: made top-level and owned by ours, in-process GPU, no DirectComposition, ANGLE on
+  Vulkan and GL. The window was in place, the page drew at 145 fps, and the screen stayed black: no frame was ever blitted.
+- So the pictures go through `webview2host`. CapturePreview gives 6 fps on Alien Shooter's WebGL; `Page.startScreencast` gives 30
+  (50 on Rabbit of Destiny). `WINE_UWP_WEBVIEW2_STREAM=1` asks for it; the XAML WebView still uses CapturePreview.
+- Wine loads `EmbeddedBrowserWebView.dll` from its own `lib/wine` (`webview2host.dll`), not from the prefix's copy: replace both.
+- Not checked: sound, gamepads, saves kept from one start to the next.
