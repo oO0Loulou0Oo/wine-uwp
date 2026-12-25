@@ -555,6 +555,7 @@ include/windowscontracts.idl
 dlls/d2d1/factory.c
 dlls/mf/session.c
 dlls/mfplat/Makefile.in
+dlls/mmdevapi/audiovolume.c
 dlls/windows.networking.connectivity/private.h
 dlls/windows.networking.connectivity/vector.c
 dlls/windows.devices.enumeration/pnp.c

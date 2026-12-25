@@ -15783,3 +15783,13 @@ window stayed blue because its XAML page never opened its WebView (why was not f
   (50 on Rabbit of Destiny). `WINE_UWP_WEBVIEW2_STREAM=1` asks for it; the XAML WebView still uses CapturePreview.
 - Wine loads `EmbeddedBrowserWebView.dll` from its own `lib/wine` (`webview2host.dll`), not from the prefix's copy: replace both.
 - Not checked: sound, gamepads, saves kept from one start to the next.
+
+## Solitaire closed when a game was opened, December 25, 2026
+
+With the WebView2 runtime in the prefix, opening Klondike closed Solitaire (fail-fast 0x1001 from .NET Native). Before showing
+an ad the game activates `IAudioEndpointVolume` on a worker thread and reads the volume on its UI thread. Wine's object had no
+`IMarshal` and no proxy is registered for the interface, so the cast threw. `mmdevapi` now gives it the free-threaded marshaler,
+as its `IAudioClient` already has. Without the runtime the game never gets that far, which hid the fault.
+
+- Checked: Klondike opens with its two ads, a game is dealt, cards move, the score counts. Mahjong and ReCore still start.
+- The volume the game reads is always 100 %: `GetMasterVolumeLevelScalar` is still a stub.
