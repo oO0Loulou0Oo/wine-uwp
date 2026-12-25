@@ -15677,3 +15677,12 @@ images still takes the old path.
 
 The SHA-256 of the whole ISO cannot be checked this way. The index is compared with a known one instead, and 7-Zip checks
 each file against the SHA-1 the index has for it.
+
+## 2026-12-24 - Candy Crush Saga: stuck on its loading screen (WebView, urlmon stubs)
+
+`king.com.CandyCrushSaga_1.3422.4.0_x64` froze on "Loading" some 6 s after its start, the process alive and idle. The log
+had `unimplemented function urlmon.dll.CreateAppxProtocolClassFactory`: the game makes a XAML WebView, and
+`CoreWebViewHost::CreateComponent` in Windows.UI.Xaml registers the `ms-appx-web:` protocol through urlmon ordinals 505
+and 507, then asks 517 for a security manager. All three were `stub` entries, which ended the view's thread. They are now
+functions that return E_NOTIMPL (parameters read from the call sites): the WebView is not created, and the game goes on
+to its board. Pages shown in such a WebView still do not work; that takes the old Edge engine.

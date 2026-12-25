@@ -114,7 +114,7 @@
 445 stdcall -noname MapBrowserEmulationModeToUserAgent(ptr ptr)
 446 stdcall @(long) CoInternetGetBrowserProfile
 455 stdcall @() FlushUrlmonZonesCache
-505 stub CreateAppxProtocolClassFactory
-507 stub CreateAppxUrlHelper
-517 stub CreateAppxSecurityManager
+505 stdcall -noname CreateAppxProtocolClassFactory(ptr long ptr long ptr)
+507 stdcall -noname CreateAppxUrlHelper(ptr long ptr ptr)
+517 stdcall -noname CreateAppxSecurityManager(ptr ptr)
 @ stdcall UnregisterWebPlatformPermanentSecurityManager()
