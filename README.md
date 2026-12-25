@@ -32,7 +32,7 @@ closed-source Store apps install and run, with no source and no symbols for any 
 | Phantom Dust | Opens, signs in and reaches profile creation; matches not tried. Full screen is broken |
 | Phantom Dust with [Rebirth](https://github.com/SnowRyze/Phantom-Dust-Rebirth) | Same, and connects to its online service; full screen works |
 | Microsoft Mahjong | Playable as a guest: games start; no cloud saves |
-| Candy Crush Saga | Its web pages show and it reaches its map of levels |
+| Candy Crush Saga | Reaches its map of levels; its web pages need the WebView2 runtime (`wine-uwp webview2 --online`) |
 | City Destruction (Unity) | Starts and shows its first screen; not tried further |
 | Secrets of the Vatican | Plays up to its first puzzle, in full screen; not tried further |
 
