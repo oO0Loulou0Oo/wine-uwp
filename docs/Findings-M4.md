@@ -15722,3 +15722,14 @@ Checked in Candy Crush Saga 1.3422.4.0: the terms of use show in French with the
 reaches the game as its `OPEN_LINK` message. The terms were not accepted, so nothing after them was tried. Not there:
 transparent backgrounds (the game's page stands on grey), `LoadCompleted`, `NavigationFailed`, the synchronous `InvokeScript`,
 captures, and `IWebView3` and later.
+
+## 2026-12-25: Gears of War 4's start-up crash, and libraries of more than 100 items
+
+Both were fixed on the installed files until now; they are in the source here.
+
+- `combase`: the voice chat in Gears of War 4 asks for the main view while the game loads. The lookup's answer comes a little
+  after `VIEW_LOOKUP_TIMEOUT_MS` (1 s), and the game crashed on the real main view it got instead. The wait is 15 s now.
+- `winexboxauth`: the `addons` self-test, which launchers read an account's library with, stopped at the first 100 items. It
+  follows `continuationToken` now.
+- `wine-uwp webview2 --online` takes the WebView2 runtime out of Microsoft's ISO without downloading it: 281 MB read instead
+  of 7 GB, and the same files as from the ISO.
