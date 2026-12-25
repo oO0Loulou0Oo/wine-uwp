@@ -1,0 +1,5 @@
+MODULE    = xamlwebview.dll
+IMPORTS   = combase advapi32 shell32 user32 uuid
+
+SOURCES = \
+	main.c

@@ -479,6 +479,12 @@ static WCHAR *compute_stamp( const WCHAR *list )
     p = strfw( L"%s\\globalization.reg", data );
     stamp_file( p );
     free( p );
+    if (webview2)   /* it may be added to a prefix that is there already */
+    {
+        p = strfw( L"%s\\Application", webview2 );
+        stamp_file( p );
+        free( p );
+    }
     stamp_add( list, wcslen( list ) * sizeof(WCHAR) );
     BCryptFinishHash( stamp_hash, digest, sizeof(digest), 0 );
     BCryptDestroyHash( stamp_hash );
@@ -1643,6 +1649,9 @@ static void register_wine_classes(void)
         set_class( L"Windows.Services.Store.StoreContext", L"windows.services.store.dll", 1 );
         set_class( L"Windows.ApplicationModel.ExtendedExecution.ExtendedExecutionSession", L"windows.services.store.dll", 1 );
     }
+    /* XAML's WebView is EdgeHTML; Wine's shows the page with the WebView2 runtime, or is XAML's own when there is none */
+    if (in_sys32( L"xamlwebview.dll" ))
+        set_class_dll( L"Windows.UI.Xaml.Controls.WebView", L"xamlwebview.dll" );
     /* Windows' Windows.UI.Immersive.dll needs the shell's DirectUI: a game's error dialog crashed instead of showing */
     set_class( L"Windows.UI.Popups.MessageDialog", L"windows.ui.popups.dll", 1 );
     set_class( L"Windows.UI.Popups.UICommand", L"windows.ui.popups.dll", 1 );
@@ -1930,6 +1939,8 @@ static void collect_checked_classes( BOOL write )
         check_class( L"Windows.Services.Store.StoreContext", L"windows.services.store.dll", 1 );
         check_class( L"Windows.ApplicationModel.ExtendedExecution.ExtendedExecutionSession", L"windows.services.store.dll", 1 );
     }
+    if (in_sys32( L"xamlwebview.dll" ))
+        check_class( L"Windows.UI.Xaml.Controls.WebView", L"xamlwebview.dll", 0 );
     check_class( L"Windows.UI.Popups.MessageDialog", L"windows.ui.popups.dll", 1 );
     check_class( L"Windows.UI.Popups.UICommand", L"windows.ui.popups.dll", 1 );
     if (in_sys32( L"winexboxauth.dll" ))
