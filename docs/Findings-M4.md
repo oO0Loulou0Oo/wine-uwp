@@ -15816,5 +15816,5 @@ Checked: skirmish against the AI, first campaign mission, save and "Continue" af
 ways, quitting (2 s). 96 to 97 fps in the first mission at 1920x1200 Ultra on an RTX 4060 Laptop at 1140 MHz (it was limiting itself for heat).
 
 **Open.** Once in about ten starts the game faulted in its main menu (`HaloWars2_WinAppDX12Final.exe+0x1596657`, a string already
-freed in its user interface code); five minutes of menus and three more starts did not repeat it. Once, with MangoHud, the GPU
+freed in its user interface code); five minutes of menus and twelve more starts in a row did not repeat it. Once, with MangoHud, the GPU
 reported an MMU fault (Xid 31) while the game loaded and it stayed black; the next start with MangoHud was fine.
