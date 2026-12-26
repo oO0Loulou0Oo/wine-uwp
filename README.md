@@ -30,6 +30,8 @@ closed-source Store apps install and run, with no source and no symbols for any 
 | Gears of War 4 | Benchmark and campaign play, in full screen (Alt+Enter) |
 | Forza Motorsport 6: Apex | Races start and drive, in full screen too; needs vkd3d-proton 3.0.1 |
 | Halo Wars 2 | Playable: campaign, skirmish, saves, full screen; about 97 fps at 1920x1200 Ultra on an RTX 4060 Laptop. Its online services do not connect: no multiplayer or challenges |
+| Crackdown 3: Campaign | Starts and plays: new agent, first room, saves, sound, full screen; about 136 fps there at 1920x1200 on an RTX 4060 Laptop once the game's own 30 fps limit is raised. The rest of the campaign is untested |
+| Crackdown 3: Wrecking Zone | Reaches its title only; it is online only and closes after a key press |
 | Phantom Dust | Opens, signs in and reaches profile creation; matches not tried. Full screen is broken |
 | Phantom Dust with [Rebirth](https://github.com/SnowRyze/Phantom-Dust-Rebirth) | Same, and connects to its online service; full screen works |
 | Microsoft Mahjong | Playable as a guest: games start; no cloud saves |

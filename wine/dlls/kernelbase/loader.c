@@ -631,10 +631,9 @@ HMODULE WINAPI /* DECLSPEC_HOTPATCH */ LoadPackagedLibrary( LPCWSTR name, DWORD 
     lstrcatW( path, L"\\" );
     lstrcatW( path, name );
 
-    if (GetFileAttributesW( path ) != INVALID_FILE_ATTRIBUTES)
-        module = LoadLibraryExW( path, NULL, LOAD_WITH_ALTERED_SEARCH_PATH );
-    else
-        module = LoadLibraryExW( name, NULL, 0 );
+    /* the name may come without its ".dll", which the loader adds: let it look for the file (Crackdown 3) */
+    module = LoadLibraryExW( path, NULL, LOAD_WITH_ALTERED_SEARCH_PATH );
+    if (!module && GetLastError() == ERROR_MOD_NOT_FOUND) module = LoadLibraryExW( name, NULL, 0 );
     TRACE( "%s -> %p\n", debugstr_w(path), module );
     HeapFree( GetProcessHeap(), 0, path );
     return module;

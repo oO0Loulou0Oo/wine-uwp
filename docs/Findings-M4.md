@@ -15818,3 +15818,31 @@ ways, quitting (2 s). 96 to 97 fps in the first mission at 1920x1200 Ultra on an
 **Open.** Once in about ten starts the game faulted in its main menu (`HaloWars2_WinAppDX12Final.exe+0x1596657`, a string already
 freed in its user interface code); five minutes of menus and twelve more starts in a row did not repeat it. Once, with MangoHud, the GPU
 reported an MMU fault (Xid 31) while the game loaded and it stayed black; the next start with MangoHud was fine.
+
+## Crackdown 3, December 26, 2026
+
+Crackdown 3: Campaign 1.0.3162.2 (Unreal Engine 4, Direct3D 12, vkd3d-proton) stopped at its start, then stayed at its title. Its
+profile uses DXVK's DXGI and vkd3d-proton. It needed:
+
+- **`GetThreadSelectedCpuSets` and `GetProcessDefaultCpuSets`** were missing from kernelbase and kernel32, which ended the game at its
+  start. They report that nothing is assigned. `GetProcessInformation` also answers `ProcessAppMemoryInfo` now.
+- **`LoadPackagedLibrary` without ".dll".** The game names its Xbox module without the extension; the path in the package was not
+  tried in a way that finds it and its dependencies, so the module never loaded.
+- **urlmon ordinal 453** (the zone of a URI) was missing. Native msxml6 calls it for every IXMLHTTPRequest2, so each request failed
+  with 0x8007007f.
+- **`Windows.Gaming.UI.GameChatOverlay`** was missing. GameChat2.dll threw on the main thread and the game faulted 15 seconds later.
+  The class remembers its position and shows nothing.
+- **Full screen at the next start** was undone: `show_core_window` ran a second time when Activate returned, after the view had gone
+  full screen, and put the frame and launch size back. It prepares a window once now.
+
+Crackdown 3: Wrecking Zone also called `CheckGamingPrivilegeWithUI` (gamingtcui.dll), which was missing. It now completes with
+E_NOTIMPL and grants nothing.
+
+Checked, campaign: new agent, cutscenes, the first room (walk, jump, camera), autosave, quit and continue, sound, Alt+Enter both ways,
+four starts in a row in full screen, Alt+F4. In that room, at 1920x1200 with the game's default settings on an RTX 4060 Laptop:
+136 fps on average, 1% low 101. The game limits itself to 30 fps by default (Options, Display). Halo Wars 2, ReCore, Gears of War 4,
+Forza Motorsport 6: Apex, Candy Crush Saga, Mahjong, Solitaire and Secrets of the Vatican still start as before.
+
+**Open.** Shooting, vehicles and the open city were not reached. On an AZERTY keyboard the hint for "Apply" in the options shows
+no key name. Wrecking Zone is online only and does not get past its title: it stops itself in its EraAdapter.dll shortly after a key
+press there; the cause was not established.

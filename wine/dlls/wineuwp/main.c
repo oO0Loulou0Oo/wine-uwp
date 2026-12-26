@@ -1166,6 +1166,11 @@ static BOOL CALLBACK show_core_window( HWND hwnd, LPARAM param )
         RECT rc = { 0, 0, 0, 0 };
         int w, h;
 
+        *(HWND *)param = hwnd;
+        /* Called when the window is created and again when Activate returns, by then on another thread: the view may
+         * have made the window full screen, and a second pass would put its frame and launch size back (Crackdown 3). */
+        if (hosted_core_window == hwnd) return FALSE;
+
         launch_window_size( &w, &h );
         rc.right = w;
         rc.bottom = h;
@@ -1188,8 +1193,6 @@ static BOOL CALLBACK show_core_window( HWND hwnd, LPARAM param )
         ShowWindow( hwnd, SW_SHOW );
         SetForegroundWindow( hwnd );
         SetTimer( hwnd, WM_WINE_UWP_VISIBLE, 3000, NULL );   /* see core_window_subclass_proc */
-
-        *(HWND *)param = hwnd;
         return FALSE;
     }
     return TRUE;

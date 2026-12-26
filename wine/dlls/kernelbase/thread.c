@@ -1416,3 +1416,21 @@ BOOL WINAPI DECLSPEC_HOTPATCH QueryThreadpoolStackInformation( PTP_POOL pool, PT
 {
     return set_ntstatus( TpQueryPoolStackInformation( pool, stack_info ));
 }
+
+
+/***********************************************************************
+ *           GetThreadSelectedCpuSets   (kernelbase.@)
+ *
+ * SetThreadSelectedCpuSets assigns nothing, so there is never an assignment to report.
+ */
+BOOL WINAPI GetThreadSelectedCpuSets( HANDLE thread, ULONG *ids, ULONG count, ULONG *required )
+{
+    TRACE( "%p %p %lu %p\n", thread, ids, count, required );
+    if (!required)
+    {
+        SetLastError( ERROR_INVALID_PARAMETER );
+        return FALSE;
+    }
+    *required = 0;
+    return TRUE;
+}

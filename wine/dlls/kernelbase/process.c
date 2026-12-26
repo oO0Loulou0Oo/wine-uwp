@@ -27,6 +27,8 @@
 #include "winnls.h"
 #include "wincontypes.h"
 #include "winternl.h"
+#define PSAPI_VERSION 1
+#include "psapi.h"
 #include "processsnapshot.h"
 
 #include "kernelbase.h"
@@ -1119,6 +1121,25 @@ BOOL WINAPI GetProcessInformation( HANDLE process, PROCESS_INFORMATION_CLASS inf
 
             break;
         }
+        case ProcessAppMemoryInfo:
+        {
+            /* APP_MEMORY_INFORMATION, which the headers here lack */
+            struct { ULONG64 available, private_usage, peak_private_usage, total_usage; } *mi = data;
+            PROCESS_MEMORY_COUNTERS counters;
+            MEMORYSTATUSEX status = { .dwLength = sizeof(status) };
+
+            if (size != sizeof(*mi))
+            {
+                SetLastError( ERROR_BAD_LENGTH );
+                return FALSE;
+            }
+            if (!GetProcessMemoryInfo( process, &counters, sizeof(counters) )) return FALSE;
+            if (!GlobalMemoryStatusEx( &status )) return FALSE;
+            mi->available = status.ullAvailPageFile;
+            mi->private_usage = mi->total_usage = counters.PagefileUsage;
+            mi->peak_private_usage = counters.PeakPagefileUsage;
+            return TRUE;
+        }
         default:
             FIXME("Unsupported information class %d.\n", info_class);
     }
@@ -1947,4 +1968,22 @@ DWORD WINAPI PssCaptureSnapshot( HANDLE hprocess, PSS_CAPTURE_FLAGS flags, DWORD
 {
     FIXME( "(%p %u %lu %p)\n", hprocess , flags, ctx_flags, handle );
     return ERROR_NOT_FOUND;
+}
+
+
+/***********************************************************************
+ *           GetProcessDefaultCpuSets   (kernelbase.@)
+ *
+ * SetProcessDefaultCpuSets assigns nothing, so there is never an assignment to report.
+ */
+BOOL WINAPI GetProcessDefaultCpuSets( HANDLE process, ULONG *ids, ULONG count, ULONG *required )
+{
+    TRACE( "%p %p %lu %p\n", process, ids, count, required );
+    if (!required)
+    {
+        SetLastError( ERROR_INVALID_PARAMETER );
+        return FALSE;
+    }
+    *required = 0;
+    return TRUE;
 }

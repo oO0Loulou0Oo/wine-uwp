@@ -113,6 +113,7 @@
 444 stdcall @(long long long) MapUriToBrowserEmulationState
 445 stdcall -noname MapBrowserEmulationModeToUserAgent(ptr ptr)
 446 stdcall @(long) CoInternetGetBrowserProfile
+453 stdcall -noname URLMON_453(ptr ptr)
 455 stdcall @() FlushUrlmonZonesCache
 505 stdcall -noname CreateAppxProtocolClassFactory(ptr long ptr long ptr)
 507 stdcall -noname CreateAppxUrlHelper(ptr long ptr ptr)

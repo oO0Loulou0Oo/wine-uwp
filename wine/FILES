@@ -74,6 +74,8 @@ dlls/dxgi/swapchain.c
 dlls/edputil/edputil.spec
 dlls/edputil/main.c
 dlls/edputil/Makefile.in
+dlls/gamingtcui/gamingtcui.spec
+dlls/gamingtcui/gamingtcui_main.c
 dlls/iertutil/decoder.c
 dlls/iertutil/iertutil.spec
 dlls/iertutil/main.c
@@ -159,6 +161,7 @@ dlls/shell32/shell32.spec
 dlls/shell32/shellord.c
 dlls/threadpoolwinrt/main.c
 dlls/ucrtbase/ucrtbase.spec
+dlls/urlmon/sec_mgr.c
 dlls/urlmon/urlmon_main.c
 dlls/urlmon/urlmon.spec
 dlls/user32/input.c
@@ -182,6 +185,8 @@ dlls/win32u/win32syscalls.h
 dlls/win32u/win32u_private.h
 dlls/win32u/win32u.spec
 dlls/win32u/window.c
+dlls/windows.gaming.ui.gamebar/classes.idl
+dlls/windows.gaming.ui.gamebar/main.c
 dlls/windowscodecs/scaler.c
 dlls/windows.globalization/main.c
 dlls/windows.globalization/Makefile.in
@@ -302,6 +307,7 @@ include/rpcasync.h
 include/wincodec.idl
 include/windows.applicationmodel.datatransfer.dragdrop.core.idl
 include/windows.data.json.idl
+include/windows.gaming.ui.idl
 include/windows.management.deployment.idl
 include/windows.media.core.idl
 include/windows.media.playback.idl
