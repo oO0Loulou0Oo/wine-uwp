@@ -21,7 +21,7 @@ static const GUID core_window_interop_iid =
     {0x45d64a29, 0xa63e, 0x4cb6, {0xb4, 0x98, 0x57, 0x81, 0xd2, 0x98, 0xcb, 0x4f}};
 
 /* Replace one entry of a COM vtable that lives in module's image; on failure the table is as it was. */
-static HRESULT redirect_slot( HMODULE module, void **slot, void *func, void **original )
+HRESULT redirect_slot( HMODULE module, void **slot, void *func, void **original )
 {
     HMODULE owner;
     DWORD protect, unused;
@@ -39,7 +39,7 @@ static HRESULT redirect_slot( HMODULE module, void **slot, void *func, void **or
     hr = HRESULT_FROM_WIN32( GetLastError() );
     InterlockedExchangePointer( slot, prev );
     if (!VirtualProtect( slot, sizeof(*slot), protect, &unused ))
-        ERR( "could not restore DXGI table protection, error %lu\n", GetLastError() );
+        ERR( "could not restore table protection, error %lu\n", GetLastError() );
     return hr;
 }
 

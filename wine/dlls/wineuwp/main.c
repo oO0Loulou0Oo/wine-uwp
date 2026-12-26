@@ -397,6 +397,8 @@ struct foundation_rect { FLOAT x, y, width, height; };
 static HWND hosted_core_window;
 /* posted to the CoreWindow to report it visible; see core_window_subclass_proc */
 #define WM_WINE_UWP_VISIBLE (WM_APP + 0x270)
+/* posted to the CoreWindow to change full screen on its thread; see hook_full_screen in clientadapter.c */
+#define WM_WINE_UWP_FULL_SCREEN (WM_APP + 0x271)
 /* WINE_UWP_WINDOW_SIZE=WxH overrides the launch size (a window that covers the whole screen is not
  * resizable through the frame, which matters on small test displays). */
 static void launch_window_size( int *width, int *height )
@@ -1279,14 +1281,14 @@ static DWORD WINAPI close_terminate_thread( void *arg )
     SetThreadDescription( GetCurrentThread(), L"wine_uwp_close" );
     if (GetEnvironmentVariableW( L"WINE_UWP_CLOSE_GRACE_MS", buf, ARRAY_SIZE(buf) )) grace = wcstoul( buf, NULL, 10 );
     Sleep( grace );
-    ERR( "the app's window was closed %lu ms ago; ending the process, as Windows' lifetime manager would\n", grace );
+    ERR( "the app was closed %lu ms ago; ending the process, as Windows' lifetime manager would\n", grace );
     TerminateProcess( GetCurrentProcess(), 0 );
     return 0;
 }
 
 static LONG WINAPI close_fault_filter( EXCEPTION_POINTERS *ptrs )
 {
-    ERR( "exception %#lx at %p after the user closed the app; ending the process, as Windows' lifetime manager "
+    ERR( "exception %#lx at %p after the app was closed; ending the process, as Windows' lifetime manager "
          "would already have\n", ptrs->ExceptionRecord->ExceptionCode, ptrs->ExceptionRecord->ExceptionAddress );
     TerminateProcess( GetCurrentProcess(), 0 );
     return EXCEPTION_EXECUTE_HANDLER;
@@ -1298,10 +1300,13 @@ static void close_like_windows_now( HWND hwnd )
     HANDLE thread;
 
     if (InterlockedExchange( &closing, 1 )) return;
-    TRACE( "user closed the CoreWindow %p; the process ends on a fault or after the grace period\n", hwnd );
+    TRACE( "closing, CoreWindow %p; the process ends on a fault or after the grace period\n", hwnd );
     SetUnhandledExceptionFilter( close_fault_filter );
     if ((thread = CreateThread( NULL, 0, close_terminate_thread, NULL, 0, NULL ))) CloseHandle( thread );
 }
+
+HRESULT hook_full_screen( HWND hwnd, UINT message );
+void change_full_screen( BOOL enter, IUnknown *view );
 
 static LRESULT CALLBACK core_window_subclass_proc( HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam )
 {
@@ -1321,10 +1326,18 @@ static LRESULT CALLBACK core_window_subclass_proc( HWND hwnd, UINT msg, WPARAM w
     }
     if (msg == WM_WINE_UWP_VISIBLE)
     {
+        static BOOL full_screen_hooked;
+
+        if (!full_screen_hooked) full_screen_hooked = SUCCEEDED( hook_full_screen( hwnd, WM_WINE_UWP_FULL_SCREEN ) );
         TRACE( "visibility %s\n", core_window_visible ? "pulse" : "on" );
         if (core_window_visible) CallWindowProcW( core_window_proc_orig, hwnd, 0x270, 0, 0 );
         core_window_visible = TRUE;
         return CallWindowProcW( core_window_proc_orig, hwnd, 0x270, 0, 1 );
+    }
+    if (msg == WM_WINE_UWP_FULL_SCREEN)
+    {
+        change_full_screen( wparam, (IUnknown *)lparam );
+        return 0;
     }
     if (msg == WM_PAINT)
     {
@@ -1595,6 +1608,9 @@ static ULONG WINAPI exiting_Release( IUnknown *iface ) { return 1; }
 static HRESULT WINAPI exiting_Invoke( IUnknown *iface, IInspectable *sender, IInspectable *args )
 {
     TRACE( "CoreApplication.Exiting\n" );
+    /* the app is ending itself: nothing it does from here on is worth a debugger (Halo Wars 2's "Quit game" frees its
+     * telemetry buffer while a thread pool thread still writes to it, and hung in full screen behind winedbg) */
+    if (close_like_windows()) close_like_windows_now( hosted_core_window );
     start_app_exit_watchdog();
     return S_OK;
 }
@@ -1696,12 +1712,9 @@ static HRESULT do_activate(struct registrar *reg)
         /* before the view startup: with WINE_UWP_DRIVE_VIEW=run that runs the view and does not come back, and the
          * Microsoft Store never received an ms-windows-store: link */
         start_activation_inbox( reg );
+        watch_app_exit();
         drive_view_startup( args );
-        if (exit_with_window())
-        {
-            watch_app_exit();
-            watch_view_thread();
-        }
+        if (exit_with_window()) watch_view_thread();
     }
 
     IInspectable_Release(args);

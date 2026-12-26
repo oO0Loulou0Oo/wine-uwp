@@ -45,6 +45,9 @@ LONG WINAPI GetCurrentPackageFamilyName( UINT32 *length, WCHAR *name );
 extern IActivationFactory *application_data_factory;
 extern HRESULT settings_create( IPropertySet *inner, IPropertySet **out );
 extern IActivationFactory *composite_value_factory;
+
+extern UINT32 application_data_version(void);
+extern HRESULT application_data_set_version( UINT32 version, IApplicationDataSetVersionHandler *handler, IAsyncAction **out );
 /* called after a container's values change; persists the settings (applicationdata.c) */
 extern void settings_changed( void );
 extern HRESULT copy_setting_value( IInspectable *value, IInspectable **out );

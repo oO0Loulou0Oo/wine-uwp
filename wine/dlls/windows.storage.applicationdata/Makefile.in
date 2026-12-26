@@ -5,4 +5,5 @@ SOURCES = \
 	applicationdata.c \
 	classes.idl \
 	main.c \
-	settings.c
+	settings.c \
+	version.c

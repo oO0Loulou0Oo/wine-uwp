@@ -202,15 +202,17 @@ static HRESULT WINAPI application_data_GetTrustLevel( IApplicationData *iface, T
 
 static HRESULT WINAPI application_data_get_Version( IApplicationData *iface, UINT32 *value )
 {
-    FIXME( "iface %p, value %p stub!\n", iface, value );
-    return E_NOTIMPL;
+    TRACE( "iface %p, value %p.\n", iface, value );
+    if (!value) return E_POINTER;
+    *value = application_data_version();
+    return S_OK;
 }
 
 static HRESULT WINAPI application_data_SetVersionAsync( IApplicationData *iface, UINT32 version, IApplicationDataSetVersionHandler *handler,
                                                         IAsyncAction **operation )
 {
-    FIXME( "iface %p, version %d, handler %p, operation %p stub!\n", iface, version, handler, operation );
-    return E_NOTIMPL;
+    TRACE( "iface %p, version %u, handler %p, operation %p.\n", iface, version, handler, operation );
+    return application_data_set_version( version, handler, operation );
 }
 
 static HRESULT WINAPI application_data_ClearAllAsync( IApplicationData *iface, IAsyncAction **operation )
@@ -1059,7 +1061,7 @@ static BOOL put_value( struct buffer *buf, IInspectable *value )
     IPropertyValue *pv;
     PropertyType type;
     union { BYTE u8; INT16 i16; UINT16 u16; INT32 i32; UINT32 u32; INT64 i64; UINT64 u64; FLOAT f;
-            DOUBLE d; WCHAR c; boolean b; DateTime dt; TimeSpan ts; GUID guid; } v;
+            DOUBLE d; WCHAR c; boolean b; DateTime dt; TimeSpan ts; GUID guid; Point point; Size size; Rect rect; } v;
     UINT32 size = 0;
     HRESULT hr = E_FAIL;
 
@@ -1088,6 +1090,9 @@ static BOOL put_value( struct buffer *buf, IInspectable *value )
     case PropertyType_DateTime: hr = IPropertyValue_GetDateTime( pv, &v.dt ); size = sizeof(v.dt); break;
     case PropertyType_TimeSpan: hr = IPropertyValue_GetTimeSpan( pv, &v.ts ); size = sizeof(v.ts); break;
     case PropertyType_Guid:     hr = IPropertyValue_GetGuid( pv, &v.guid ); size = sizeof(v.guid); break;
+    case PropertyType_Point:    hr = IPropertyValue_GetPoint( pv, &v.point ); size = sizeof(v.point); break;
+    case PropertyType_Size:     hr = IPropertyValue_GetSize( pv, &v.size ); size = sizeof(v.size); break;
+    case PropertyType_Rect:     hr = IPropertyValue_GetRect( pv, &v.rect ); size = sizeof(v.rect); break;
     case PropertyType_String:
     {
         HSTRING str;
@@ -1356,7 +1361,7 @@ static HRESULT get_value( struct reader *r, IPropertyValueStatics *statics, IIns
     SCALAR(UInt8, BYTE) SCALAR(Int16, INT16) SCALAR(UInt16, UINT16) SCALAR(Int32, INT32)
     SCALAR(UInt32, UINT32) SCALAR(Int64, INT64) SCALAR(UInt64, UINT64) SCALAR(Single, FLOAT)
     SCALAR(Double, DOUBLE) SCALAR(Char16, WCHAR) SCALAR(Boolean, boolean) SCALAR(DateTime, DateTime)
-    SCALAR(TimeSpan, TimeSpan) SCALAR(Guid, GUID)
+    SCALAR(TimeSpan, TimeSpan) SCALAR(Guid, GUID) SCALAR(Point, Point) SCALAR(Size, Size) SCALAR(Rect, Rect)
     }
 #undef SCALAR
     return E_FAIL;

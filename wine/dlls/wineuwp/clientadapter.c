@@ -42,9 +42,12 @@
 #include "windef.h"
 #include "winbase.h"
 #include "winstring.h"
+#include "winreg.h"
+#include "winuser.h"
 #include "objbase.h"
 #include "inspectable.h"
 #include "eventtoken.h"
+#include "roapi.h"
 #include "initguid.h"
 #include "wine/debug.h"
 
@@ -424,14 +427,43 @@ static void set_full_screen( struct window_adapter *adapter, BOOL enter )
     }
 }
 
+/* The shell reopens an app the way it was left, full screen included, and apps count on it: Halo Wars 2 saves its
+ * "Full screen" option, but only calls TryEnterFullScreenMode when the option changes. Remember it for each app. */
+static const WCHAR full_screen_key[] = L"Software\\Wine\\UWP\\FullScreen";
+
+static void remember_full_screen( DWORD enter )
+{
+    WCHAR aumid[512];
+    LSTATUS status;
+    HKEY key;
+
+    if (!GetEnvironmentVariableW( L"WINE_UWP_AUMID", aumid, ARRAY_SIZE(aumid) )) return;
+    if (!(status = RegCreateKeyExW( HKEY_CURRENT_USER, full_screen_key, 0, NULL, 0, KEY_SET_VALUE, NULL, &key, NULL )))
+    {
+        status = RegSetValueExW( key, aumid, 0, REG_DWORD, (const BYTE *)&enter, sizeof(enter) );
+        RegCloseKey( key );
+    }
+    if (status) WARN( "full screen not remembered, error %lu\n", status );
+}
+
+static BOOL was_full_screen( void )
+{
+    DWORD value = 0, size = sizeof(value);
+    WCHAR aumid[512];
+
+    return GetEnvironmentVariableW( L"WINE_UWP_AUMID", aumid, ARRAY_SIZE(aumid) ) &&
+           !RegGetValueW( HKEY_CURRENT_USER, full_screen_key, aumid, RRF_RT_REG_DWORD, NULL, &value, &size ) && value;
+}
+
 static HRESULT WINAPI avca_put_suppress( void *iface, boolean value )
 {
     struct window_adapter *adapter = from_view( iface );
 
     TRACE( "full screen type %u\n", value );
     adapter->suppress_overlays = value;
-    if (value <= 1) set_full_screen( adapter, TRUE );
-    else if (value == 3) set_full_screen( adapter, FALSE );
+    if (value == 2 || value > 3) return S_OK;
+    set_full_screen( adapter, value != 3 );
+    remember_full_screen( value != 3 );
     return S_OK;
 }
 static HRESULT WINAPI avca_get_title( void *iface, HSTRING *value ) { return WindowsDuplicateString( from_view( iface )->title, value ); }
@@ -527,5 +559,89 @@ HRESULT attach_window_client_adapter( IUnknown *window, HWND hwnd )
     TRACE( "window client adapter %p on %p, hr %#lx\n", adapter, window, hr );
     IUnknown_Release( (IUnknown *)&adapter->vtbl_window );
     IUnknown_Release( (IUnknown *)interop );
+    return hr;
+}
+
+/* TryEnterFullScreenMode and ExitFullScreenMode may be called from any thread on Windows, where twinapi.appcore hands
+ * them to the shell's full-screen broker. Without that broker it asks Windows.UI's WindowServer (see set_full_screen),
+ * which only answers the view's own thread: from Halo Wars 2's render thread it was RPC_E_WRONG_THREAD, and the game
+ * stayed in its window. Give such a call to the view's thread. It is not waited for, as that thread may itself be
+ * waiting for the caller; the app learns of the change from its window's size, as on Windows. */
+DEFINE_GUID(IID_IApplicationViewStatics2_, 0xaf338ae5, 0xcf64, 0x423c, 0x85, 0xe5, 0xf3, 0xe7, 0x24, 0x48, 0xfb, 0x23);
+DEFINE_GUID(IID_IApplicationView3_, 0x903c9ce5, 0x793a, 0x4fdf, 0xa2, 0xb2, 0xaf, 0x1a, 0xc2, 0x1e, 0x31, 0x08);
+
+extern HRESULT redirect_slot( HMODULE module, void **slot, void *func, void **original );
+
+static HWND view_window;
+static UINT view_message;
+static HRESULT (WINAPI *try_enter_full_screen)( IUnknown *view, boolean *result );
+static HRESULT (WINAPI *exit_full_screen)( IUnknown *view );
+
+static BOOL post_full_screen( IUnknown *view, BOOL enter )
+{
+    if (GetWindowThreadProcessId( view_window, NULL ) == GetCurrentThreadId()) return FALSE;
+    TRACE( "view %p, %s full screen from another thread\n", view, enter ? "entering" : "leaving" );
+    IUnknown_AddRef( view );
+    if (PostMessageW( view_window, view_message, enter, (LPARAM)view )) return TRUE;
+    IUnknown_Release( view );
+    return FALSE;
+}
+
+static HRESULT WINAPI view_try_enter_full_screen( IUnknown *view, boolean *result )
+{
+    if (!post_full_screen( view, TRUE )) return try_enter_full_screen( view, result );
+    *result = TRUE;
+    return S_OK;
+}
+
+static HRESULT WINAPI view_exit_full_screen( IUnknown *view )
+{
+    return post_full_screen( view, FALSE ) ? S_OK : exit_full_screen( view );
+}
+
+/* The message post_full_screen sends, on the view's thread. */
+void change_full_screen( BOOL enter, IUnknown *view )
+{
+    boolean result = FALSE;
+    HRESULT hr = enter ? try_enter_full_screen( view, &result ) : exit_full_screen( view );
+
+    TRACE( "view %p, enter %d, hr %#lx, result %d\n", view, enter, hr, result );
+    IUnknown_Release( view );
+}
+
+/* Call on the view's thread. S_OK once the methods are hooked; the view may not exist yet. */
+HRESULT hook_full_screen( HWND hwnd, UINT message )
+{
+    static const WCHAR name_str[] = L"Windows.UI.ViewManagement.ApplicationView";
+    struct statics { const struct { void *inspectable[6]; HRESULT (WINAPI *GetForCurrentView)( void *, IUnknown ** ); } *vtbl; } *statics;
+    HMODULE module = GetModuleHandleW( L"twinapi.appcore.dll" );
+    IUnknown *view = NULL, *view3;
+    HSTRING_HEADER header;
+    HSTRING name;
+    void **slots;
+    HRESULT hr;
+
+    if (FAILED( hr = WindowsCreateStringReference( name_str, ARRAY_SIZE(name_str) - 1, &header, &name ) )) return hr;
+    if (FAILED( hr = RoGetActivationFactory( name, &IID_IApplicationViewStatics2_, (void **)&statics ) )) return hr;
+    hr = statics->vtbl->GetForCurrentView( statics, &view );
+    IUnknown_Release( (IUnknown *)statics );
+    if (FAILED(hr)) return hr;
+    if (!view) return E_FAIL;
+    hr = IUnknown_QueryInterface( view, &IID_IApplicationView3_, (void **)&view3 );
+    IUnknown_Release( view );
+    if (FAILED(hr)) return hr;
+
+    view_window = hwnd;
+    view_message = message;
+    slots = *(void ***)view3;
+    if (SUCCEEDED( hr = redirect_slot( module, &slots[10], view_try_enter_full_screen, (void **)&try_enter_full_screen ) ))
+        hr = redirect_slot( module, &slots[11], view_exit_full_screen, (void **)&exit_full_screen );
+    TRACE( "view %p, hr %#lx\n", view3, hr );
+    if (SUCCEEDED(hr) && was_full_screen())
+    {
+        boolean result;
+        try_enter_full_screen( view3, &result );
+    }
+    IUnknown_Release( view3 );
     return hr;
 }

@@ -232,6 +232,7 @@ dlls/windows.storage.applicationdata/main.c
 dlls/windows.storage.applicationdata/Makefile.in
 dlls/windows.storage.applicationdata/private.h
 dlls/windows.storage.applicationdata/settings.c
+dlls/windows.storage.applicationdata/version.c
 dlls/windows.storage/async.c
 dlls/windows.storage/classes.idl
 dlls/windows.storage/fileio.c

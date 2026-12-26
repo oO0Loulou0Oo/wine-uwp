@@ -15793,3 +15793,28 @@ as its `IAudioClient` already has. Without the runtime the game never gets that 
 
 - Checked: Klondike opens with its two ads, a game is dealt, cards move, the score counts. Mahjong and ReCore still start.
 - The volume the game reads is always 100 %: `GetMasterVolumeLevelScalar` is still a stub.
+
+## Halo Wars 2, December 26, 2026
+
+Halo Wars 2 1.11.2931.2 (Direct3D 12, vkd3d-proton 3.0.1) needed five changes:
+
+- **`ApplicationData.Version` and `SetVersionAsync`** were E_NOTIMPL and the game stopped at its first start. The version is kept
+  in `Settings\wine-version.dat` of the package's data folder; the app's handler runs on a worker thread, and the version is
+  written once it and its deferrals are done.
+- **Point, Size and Rect settings** were kept in memory only. The game saves `LaunchWindowSizeDIP` as a Size and read back nothing
+  at its second start (0x80004003).
+- **Full screen from another thread.** The game calls `TryEnterFullScreenMode` from its render thread. twinapi.appcore asks the
+  shell's broker, which is not there, then Windows.UI's WindowServer, which refuses any thread but the view's
+  (RPC_E_WRONG_THREAD). `clientadapter.c` now hands such a call to the view's thread.
+- **Full screen at the next start.** The game saves the option but only acts when it changes, so it counts on the shell to reopen it
+  as it was. The last state is kept for each app under `HKCU\Software\Wine\UWP\FullScreen`.
+- **"Quit game"** faults in the game's own telemetry (a thread pool thread writes to a buffer already freed), and the window stayed in
+  full screen behind the debugger. A fault after `CoreApplication.Exiting` now ends the process quietly, as one after a
+  user's close already did.
+
+Checked: skirmish against the AI, first campaign mission, save and "Continue" after a restart, sound, full screen both
+ways, quitting (2 s). 96 to 97 fps in the first mission at 1920x1200 Ultra on an RTX 4060 Laptop at 1140 MHz (it was limiting itself for heat).
+
+**Open.** Once in about ten starts the game faulted in its main menu (`HaloWars2_WinAppDX12Final.exe+0x1596657`, a string already
+freed in its user interface code); five minutes of menus and three more starts did not repeat it. Once, with MangoHud, the GPU
+reported an MMU fault (Xid 31) while the game loaded and it stayed black; the next start with MangoHud was fine.

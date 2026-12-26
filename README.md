@@ -29,6 +29,7 @@ closed-source Store apps install and run, with no source and no symbols for any 
 | Halo Infinite (GDK, via the Xbox app) | Installs from the Xbox app; campaign and online multiplayer play, with EasyAntiCheat |
 | Gears of War 4 | Benchmark and campaign play, in full screen (Alt+Enter) |
 | Forza Motorsport 6: Apex | Races start and drive, in full screen too; needs vkd3d-proton 3.0.1 |
+| Halo Wars 2 | Playable: campaign, skirmish, saves, full screen; about 97 fps at 1920x1200 Ultra on an RTX 4060 Laptop. Its online services do not connect: no multiplayer or challenges |
 | Phantom Dust | Opens, signs in and reaches profile creation; matches not tried. Full screen is broken |
 | Phantom Dust with [Rebirth](https://github.com/SnowRyze/Phantom-Dust-Rebirth) | Same, and connects to its online service; full screen works |
 | Microsoft Mahjong | Playable as a guest: games start; no cloud saves |
