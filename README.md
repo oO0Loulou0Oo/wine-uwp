@@ -21,7 +21,7 @@ closed-source Store apps install and run, with no source and no symbols for any 
 | App | State |
 | --- | --- |
 | **Shapr3D** | The target. Sketching, modelling, menus, cloud sync, sign-in, STL and PDF export |
-| Microsoft Solitaire Collection | Playable: menus, games, card moves |
+| Microsoft Solitaire Collection | Playable: menus, games, card moves; no cloud saves (choose Cancel in its sync error) |
 | Media Player | Plays audio from its own UI |
 | Calculator | Fully working; the pixel-exact regression baseline |
 | Feedback Hub | Works, interactive |
@@ -33,7 +33,7 @@ closed-source Store apps install and run, with no source and no symbols for any 
 | Phantom Dust | Opens, signs in and reaches profile creation; matches not tried. Full screen is broken |
 | Phantom Dust with [Rebirth](https://github.com/SnowRyze/Phantom-Dust-Rebirth) | Same, and connects to its online service; full screen works |
 | Microsoft Mahjong | Playable as a guest: games start; no cloud saves |
-| Candy Crush Saga | Reaches its map of levels; its web pages need the WebView2 runtime (`wine-uwp webview2 --online`) |
+| Candy Crush Saga | Playable: levels start and candies move; its web pages need the WebView2 runtime (`wine-uwp webview2 --online`) |
 | ReCore (Unity) | Playable with mouse and keyboard, signed in, the save is kept; 110 to 140 fps at 1920x1200 Ultra on an RTX 4060 Laptop. Click in the window once before pressing Return on the title screen |
 | City Destruction (Unity) | Starts and shows its first screen; not tried further |
 | Four in a Row Connect+ (Unity) | Playable: names can be typed, a match starts; Backspace doesn't erase in the name fields |
