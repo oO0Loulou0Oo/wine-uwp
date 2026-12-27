@@ -15843,6 +15843,19 @@ four starts in a row in full screen, Alt+F4. In that room, at 1920x1200 with the
 136 fps on average, 1% low 101. The game limits itself to 30 fps by default (Options, Display). Halo Wars 2, ReCore, Gears of War 4,
 Forza Motorsport 6: Apex, Candy Crush Saga, Mahjong, Solitaire and Secrets of the Vatican still start as before.
 
-**Open.** Shooting, vehicles and the open city were not reached. On an AZERTY keyboard the hint for "Apply" in the options shows
+**Played further, December 27.** Outside of the first room: weapons, shooting, swimming, climbing, autosave, resuming after the main
+menu. "Keys to the City" loads the open city with its traffic and pedestrians; grenades, spawned vehicles and fights with enemies
+work. The movement keys are the letters W/A/S/D whatever the layout, so they are scattered on an AZERTY keyboard; Options, Controls
+can change them.
+
+**The log.** Crackdown 3 leaves a critical section it does not own hundreds of times a second, and `RtlLeaveCriticalSection` wrote an
+error each time: 511,651 lines, 42 MB in about 20 minutes. Windows says nothing. The error is written once per process now, then only
+on the warning channel. With it, the game ran for about an hour and a half with a 0.4 MB log and ended normally. Halo Wars 2
+(skirmish), Gears of War 4 (campaign), ReCore (saved game), Forza Motorsport 6: Apex (race) and Solitaire (a dealt game) were played;
+Candy Crush Saga, Mahjong and Secrets of the Vatican start as before.
+
+**Open.** After a death in "Keys to the City" the map of outposts appears, but confirming one with the keyboard did not bring the
+agent back; tried in one session with simulated keys only, cause not established. Driving was not tested. On an AZERTY keyboard the
+hint for "Apply" in the options shows
 no key name. Wrecking Zone is online only and does not get past its title: it stops itself in its EraAdapter.dll shortly after a key
 press there; the cause was not established.

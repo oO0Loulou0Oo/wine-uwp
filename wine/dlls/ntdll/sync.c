@@ -438,7 +438,15 @@ NTSTATUS WINAPI RtlLeaveCriticalSection( RTL_CRITICAL_SECTION *crit )
     if (--crit->RecursionCount)
     {
         if (crit->RecursionCount > 0) InterlockedDecrement( &crit->LockCount );
-        else ERR( "section %p %s is not acquired\n", crit, debugstr_a( crit_section_get_name( crit )));
+        else
+        {
+            /* Windows says nothing; Crackdown 3 does this hundreds of times a second */
+            static LONG reported;
+
+            if (!InterlockedExchange( &reported, 1 ))
+                ERR( "section %p %s is not acquired (reported once)\n", crit, debugstr_a( crit_section_get_name( crit )));
+            else WARN( "section %p %s is not acquired\n", crit, debugstr_a( crit_section_get_name( crit )));
+        }
     }
     else
     {
