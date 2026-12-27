@@ -15859,3 +15859,23 @@ agent back; tried in one session with simulated keys only, cause not established
 hint for "Apply" in the options shows
 no key name. Wrecking Zone is online only and does not get past its title: it stops itself in its EraAdapter.dll shortly after a key
 press there; the cause was not established.
+
+## The WebView's trust boundaries (2026-12-27)
+
+A review of what this fork adds, looking for security flaws, found two, both in `xamlwebview`: what a site shown in an
+app's WebView could do to the app. Both were reproduced in Candy Crush Saga by sending its WebView to another site.
+
+- **Any site could read the app's files.** The package and the app's LocalState, RoamingState and TempState are folders
+  mapped to `https://ms-app....example/`, with access kind 1 (allow), which answers other sites' `fetch` as well.
+  `https://example.com/` read a file of LocalState. The kind is now 0 (deny): only pages of that same host get its files.
+  `wineuwp-launch`'s host for web apps had the same setting for the package.
+- **Any https page could raise ScriptNotify.** Windows takes `window.external.notify` from the app's own pages, from pages
+  made from a string, and from the https addresses in the manifest's `ApplicationContentUriRules`; only plain http was
+  refused here. The rules are now read from AppxManifest.xml: `example.com`'s message is dropped, `www.king.com`'s, which
+  Candy Crush lists, still arrives. An exclude rule wins, and a wildcard needs a domain of two labels or more.
+
+Hardening: `--enable-unsafe-swiftshader` (WebGL without a GPU, which Chromium advises against for untrusted pages) is now
+only for web apps, not for a WebView that may show any site.
+
+Read without finding a flaw: `wineuwp`, `webview2host`, the other DLLs' changes, `packaging/` and its image downloader
+(https all the way, hashes checked for the images it knows).

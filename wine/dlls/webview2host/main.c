@@ -1039,10 +1039,14 @@ static void environment_created_destroy( struct handler *handler )
 
 static void *environment_created_vtbl[] = { handler_QueryInterface, handler_AddRef, handler_Release, environment_created_Invoke };
 
-static const WCHAR extra_args[] = L"--disable-gpu --disable-gpu-compositing --enable-unsafe-swiftshader";
+static const WCHAR extra_args[] = L"--disable-gpu --disable-gpu-compositing";
+/* WebGL without the GPU, which Chromium advises against for pages one doesn't trust: only for apps that are web pages,
+ * which are games in WebGL and show their own */
+static const WCHAR webgl_arg[] = L" --enable-unsafe-swiftshader";
 
 static void add_browser_arguments( IUnknown *options )
 {
+    BOOL web_app = GetEnvironmentVariableW( L"WINE_UWP_WEBVIEW2_STREAM", NULL, 0 );
     IUnknown *opts;
     WCHAR *args = NULL, *all;
     size_t len;
@@ -1056,7 +1060,7 @@ static void add_browser_arguments( IUnknown *options )
         IUnknown_Release( opts );
         return;
     }
-    len = (args ? wcslen( args ) + 1 : 0) + ARRAY_SIZE(extra_args);
+    len = (args ? wcslen( args ) + 1 : 0) + ARRAY_SIZE(extra_args) + ARRAY_SIZE(webgl_arg);
     if ((all = malloc( len * sizeof(WCHAR) )))
     {
         all[0] = 0;
@@ -1066,6 +1070,7 @@ static void add_browser_arguments( IUnknown *options )
             wcscat( all, L" " );
         }
         wcscat( all, extra_args );
+        if (web_app) wcscat( all, webgl_arg );
         CALL( fn_wstr, opts, OPTIONS_put_AdditionalBrowserArguments, all );
         TRACE( "browser arguments: %s\n", debugstr_w( all ) );
         free( all );

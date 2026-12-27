@@ -231,7 +231,7 @@ static HRESULT on_controller( void *result, void *created )
     }
     CALL( fn_ptr2, controller, CTL_add_AcceleratorKeyPressed, &key, &token );
     CALL( fn_ptr2, browser, WV_add_ContainsFullScreenElementChanged, &full, &token );
-    CALL( fn_map, browser3, WV_SetVirtualHostNameToFolderMapping, PACKAGE_HOST, package_dir, 1 /* allow */ );
+    CALL( fn_map, browser3, WV_SetVirtualHostNameToFolderMapping, PACKAGE_HOST, package_dir, 0 /* deny other sites */ );
     IUnknown_Release( (IUnknown *)browser3 );
     GetClientRect( window, &rect );
     CALL( fn_rect, controller, CTL_put_Bounds, rect );

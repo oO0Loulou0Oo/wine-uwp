@@ -27,7 +27,8 @@
  * - ms-appx-web:, ms-appx: and ms-appdata: pages are served from their folders under host names that can't exist
  *   (.example); the app sees its own addresses.
  * - ms-local-stream: pages (NavigateToLocalStreamUri) come from the app's resolver, request by request.
- * - window.external.notify is added to every page and raises ScriptNotify.
+ * - window.external.notify is added to every page and raises ScriptNotify, for the pages Windows takes it from: the app's
+ *   own and those in its manifest's ApplicationContentUriRules.
  * - Without the runtime in the prefix the class is Windows.UI.Xaml.dll's own again.
  *
  * All of it runs on the thread that made the control, as XAML requires. Interfaces without a header in Wine are
@@ -48,6 +49,8 @@
 #include "initguid.h"
 #include "activation.h"
 #include "roapi.h"
+#include "shlwapi.h"
+#include "xmllite.h"
 
 #include "wine/debug.h"
 
@@ -331,6 +334,114 @@ static WCHAR *address_to_app( const WCHAR *uri, const WCHAR *streams )
         return t.s;
     }
     return wcsdup( uri );
+}
+
+/* ---- the web addresses the manifest trusts ---- */
+
+static struct rule { struct rule *next; BOOL include; WCHAR match[1]; } *rules;
+
+static void add_rule( IXmlReader *reader )
+{
+    const WCHAR *match = NULL, *type = NULL;
+    struct rule *rule;
+
+    if (IXmlReader_MoveToAttributeByName( reader, L"Match", NULL ) == S_OK) IXmlReader_GetValue( reader, &match, NULL );
+    if (!match || !(rule = malloc( offsetof( struct rule, match[wcslen( match ) + 1] ) ))) return;
+    wcscpy( rule->match, match );
+    if (IXmlReader_MoveToAttributeByName( reader, L"Type", NULL ) == S_OK) IXmlReader_GetValue( reader, &type, NULL );
+    rule->include = type && !wcscmp( type, L"include" );
+    TRACE( "%s include %d\n", debugstr_w( rule->match ), rule->include );
+    rule->next = rules;
+    rules = rule;
+}
+
+static void init_rules(void)
+{
+    static BOOL done;
+    WCHAR path[MAX_PATH + 32];
+    const WCHAR *name;
+    IXmlReader *reader;
+    IStream *stream;
+    XmlNodeType type;
+
+    if (done || !package_dir[0]) return;
+    done = TRUE;
+    swprintf( path, ARRAY_SIZE(path), L"%s\\AppxManifest.xml", package_dir );
+    if (FAILED(SHCreateStreamOnFileEx( path, STGM_READ | STGM_SHARE_DENY_WRITE, 0, FALSE, NULL, &stream ))) return;
+    if (SUCCEEDED(CreateXmlReader( &IID_IXmlReader, (void **)&reader, NULL )))
+    {
+        if (SUCCEEDED(IXmlReader_SetInput( reader, (IUnknown *)stream )))
+            while (IXmlReader_Read( reader, &type ) == S_OK)
+                if (type == XmlNodeType_Element && SUCCEEDED(IXmlReader_GetLocalName( reader, &name, NULL )) &&
+                    !wcscmp( name, L"Rule" )) add_rule( reader );
+        IXmlReader_Release( reader );
+    }
+    IStream_Release( stream );
+}
+
+static BOOL has_char( const WCHAR *s, size_t len, WCHAR c )
+{
+    while (len--) if (*s++ == c) return TRUE;
+    return FALSE;
+}
+
+/* "https://host/path", where the host may start with "*." for any subdomain and the path is the start of the page's */
+static BOOL rule_matches( const WCHAR *match, const WCHAR *uri )
+{
+    size_t match_len, len, path_len;
+    BOOL subdomains = FALSE;
+
+    if (_wcsnicmp( match, L"https://", 8 ) || wcsncmp( uri, L"https://", 8 )) return FALSE;
+    match += 8;
+    uri += 8;
+    while (!wcsncmp( match, L"*.", 2 ))
+    {
+        subdomains = TRUE;
+        match += 2;
+    }
+    match_len = wcscspn( match, L"/?#" );
+    len = wcscspn( uri, L"/?#" );
+    if (!match_len || has_char( match, match_len, '*' ) || has_char( uri, len, '@' )) return FALSE;
+    if (subdomains)
+    {
+        /* not all of a top-level domain */
+        if (!has_char( match, match_len, '.' ) || len <= match_len || uri[len - match_len - 1] != '.') return FALSE;
+        uri += len - match_len;
+    }
+    else if (len != match_len) return FALSE;
+    if (_wcsnicmp( match, uri, match_len )) return FALSE;
+
+    match += match_len;
+    uri += match_len;
+    path_len = wcslen( match );
+    if (path_len && match[path_len - 1] == '*') path_len--;
+    return path_len <= 1 || !wcsncmp( match, uri, path_len );
+}
+
+/* may the page raise ScriptNotify? As in Windows: the app's own pages, those made from a string, and the web's that the
+ * manifest lists. */
+static BOOL may_notify( const WCHAR *uri )
+{
+    const struct rule *rule;
+    BOOL ret = FALSE;
+    int i;
+
+    if (!uri) return FALSE;
+    if (!wcscmp( uri, L"about:blank" ) || !wcsncmp( uri, L"data:", 5 )) return TRUE;
+    if (!wcsncmp( uri, stream_host, ARRAY_SIZE(stream_host) - 1 )) return TRUE;
+    for (i = 0; i < ARRAY_SIZE(places); i++)
+    {
+        size_t len = wcslen( places[i].host );
+        if (!wcsncmp( uri, L"https://", 8 ) && !wcsncmp( uri + 8, places[i].host, len ) && uri[8 + len] == '/') return TRUE;
+    }
+    init_rules();
+    for (rule = rules; rule; rule = rule->next)
+    {
+        if (!rule_matches( rule->match, uri )) continue;
+        if (!rule->include) return FALSE;
+        ret = TRUE;
+    }
+    return ret;
 }
 
 /* ---- IInspectable parts shared by the small objects ---- */
@@ -789,8 +900,7 @@ static HRESULT on_message( struct page *page, void *context, void *sender, void 
 
     if (!page->view) return S_OK;
     CALL( fn_ptr, event, 3 /* get_Source */, &uri );
-    /* as in Windows, a page that came over plain http has no say in the app */
-    if (uri && !wcsncmp( uri, L"http:", 5 )) WARN( "message from %s dropped\n", debugstr_w( uri ) );
+    if (!may_notify( uri )) WARN( "message from %s dropped\n", debugstr_w( uri ) );
     else if (SUCCEEDED(CALL( fn_ptr, event, 5 /* TryGetWebMessageAsString */, &message )) && message &&
              (args = create_args( ARGS_NOTIFY, uri, page->streams )))
     {
@@ -1100,8 +1210,9 @@ static HRESULT on_controller( struct page *page, void *context, void *hr, void *
     if (SUCCEEDED(IUnknown_QueryInterface( (IUnknown *)page->browser, &IID_WebView2_3, &browser3 )))
     {
         page_listen( page, WV_add_DOMContentLoaded, on_dom );
+        /* no other site may read the app's files */
         for (i = 0; i < ARRAY_SIZE(places); i++)
-            if (places[i].dir[0]) CALL( fn_map, browser3, WV_SetVirtualHostNameToFolderMapping, places[i].host, places[i].dir, 1 /* allow */ );
+            if (places[i].dir[0]) CALL( fn_map, browser3, WV_SetVirtualHostNameToFolderMapping, places[i].host, places[i].dir, 0 /* deny */ );
         RELEASE( browser3 );
     }
     if ((cb = create_callback( page, on_bridge_added, NULL )))
