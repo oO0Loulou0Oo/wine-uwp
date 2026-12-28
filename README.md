@@ -1,7 +1,12 @@
-<h1 align="center">wine-uwp</h1>
+<h1 align="center">wine-fenix</h1>
 
 <p align="center">
   A patched Wine that runs packaged Windows Store (UWP) apps on Linux.
+</p>
+
+<p align="center">
+  A fork of <a href="https://github.com/designgears/wine-uwp">designgears/wine-uwp</a> where more games work.<br>
+  Its command, files and folders keep the name <code>wine-uwp</code>, so it takes the place of the original.
 </p>
 
 <p align="center">
@@ -28,6 +33,7 @@ closed-source Store apps install and run, with no source and no symbols for any 
 | Camera | Starts, then shows its own error page |
 | Halo Infinite (GDK, via the Xbox app) | Installs from the Xbox app; campaign and online multiplayer play, with EasyAntiCheat |
 | Gears of War 4 | Benchmark and campaign play, in full screen (Alt+Enter) |
+| Gears of War: Ultimate Edition | Campaign starts and plays: menus, first level, moving, aiming, shooting, saves, full screen (its Video option), at 1920x1080 High. Its online services do not connect: no multiplayer |
 | Forza Motorsport 6: Apex | Races start and drive, in full screen too; needs vkd3d-proton 3.0.1 |
 | Halo Wars 2 | Playable: campaign, skirmish, saves, full screen; about 97 fps at 1920x1200 Ultra on an RTX 4060 Laptop. Its online services do not connect: no multiplayer or challenges |
 | Crackdown 3: Campaign | Starts and plays: new agent, first room, saves, sound, full screen; about 136 fps there at 1920x1200 on an RTX 4060 Laptop once the game's own 30 fps limit is raised. Shooting, fights and the open city (Keys to the City) work too. Coming back after a death there did not work in the one test made; driving and the rest of the campaign are untested |

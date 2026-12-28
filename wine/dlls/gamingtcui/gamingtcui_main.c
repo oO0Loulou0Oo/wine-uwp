@@ -60,6 +60,17 @@ HRESULT WINAPI ShowProfileCardUI(HSTRING target_user_xuid, GameUICompletionRouti
     return S_OK;
 }
 
+/* There is no service here to ask: nothing is granted. */
+HRESULT WINAPI CheckGamingPrivilegeSilently(UINT32 privilege_id, HSTRING scope, HSTRING policy, BOOL *has_privilege)
+{
+    FIXME("privilege_id %u, scope %p, policy %p, has_privilege %p stub.\n", privilege_id, scope, policy, has_privilege);
+
+    if (!has_privilege)
+        return E_INVALIDARG;
+    *has_privilege = FALSE;
+    return E_NOTIMPL;
+}
+
 /* Shows the user why a privilege is missing. There is no such dialog here: report the failure, which grants nothing. */
 HRESULT WINAPI CheckGamingPrivilegeWithUI(UINT32 privilege_id, HSTRING scope, HSTRING policy,
         HSTRING friendly_message, GameUICompletionRoutine completion_routine, void *context)

@@ -1,4 +1,4 @@
-@ stub CheckGamingPrivilegeSilently
+@ stdcall CheckGamingPrivilegeSilently(long ptr ptr ptr)
 @ stub CheckGamingPrivilegeSilentlyForUser
 @ stdcall CheckGamingPrivilegeWithUI(long ptr ptr ptr ptr ptr)
 @ stub CheckGamingPrivilegeWithUIForUser

@@ -15879,3 +15879,25 @@ only for web apps, not for a WebView that may show any site.
 
 Read without finding a flaw: `wineuwp`, `webview2host`, the other DLLs' changes, `packaging/` and its image downloader
 (https all the way, hashes checked for the images it knows).
+
+## Gears of War: Ultimate Edition (2026-12-28)
+
+Unreal Engine 3 on Direct3D 12, with DXVK's dxgi and vkd3d-proton (`profiles/Microsoft.DeltaPC_8wekyb3d8bbwe.env`). What it
+needed, in the order it stopped:
+
+- **Crash at start in Microsoft's threadpoolwinrt.dll.** ntdll had no `TpSetPoolThreadBasePriority`. The pool keeps the
+  priority and each worker takes it before its next callback.
+- **RSA keys.** The game imports an old CryptoAPI public key blob through `NCryptImportKey` (`PUBLICKEYBLOB`) and exports
+  `BCRYPT_PUBLIC_KEY_BLOB`, the generic name for the blob of the key's own algorithm. Neither was handled.
+- **Crash in gamingtcui.** `CheckGamingPrivilegeSilently` was a stub entry, which ends the process when called. It now
+  answers that nothing is granted.
+- **More than 200 threads.** `User.CreateWatcher` failed, and Microsoft.Xbox.GameChat tried again every frame, each time
+  with new threads. There is a watcher now: it reports the one user, then that the enumeration is complete.
+- **Crash in Microsoft.Xbox.ChatAudio.dll while loading.** Same cause as in Gears of War 4: `combase` must wait longer than one
+  second for the view thread. That fix was already here; the game crashes without it.
+- **The campaign paused itself, and "Resume" did nothing.** The game pauses while its window is not the active one, and it
+  only knows that from `CoreWindow.Activated`. The CoreWindow becomes active when it is created, before the game
+  subscribes, so the event never came. `wineuwp` now activates the window again when it first reports it visible, as the
+  shell does; sent any earlier, the game ignores it.
+
+**Open.** The game's online services do not connect: no multiplayer.
