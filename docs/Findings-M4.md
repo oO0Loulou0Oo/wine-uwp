@@ -15901,3 +15901,10 @@ needed, in the order it stopped:
   shell does; sent any earlier, the game ignores it.
 
 **Open.** The game's online services do not connect: no multiplayer.
+
+### NVIDIA's shader cache setting never reached the driver
+
+`launch-defaults.env` sets `__GL_SHADER_DISK_CACHE_SKIP_CLEANUP=1`, but `wineuwp-launch` puts it in the Windows environment
+of the app. The driver is a Unix library and reads the Unix one: in `/proc/PID/environ` of a running Gears of War 4 the
+variable was missing, and `~/.cache/nvidia` stood at its default limit of 1 GB. `run.sh` exports it now, and the game has it.
+Not shown: that this alone ends the stutter. In the session that ran smoothly the game had also just been restarted.
